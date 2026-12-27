@@ -1,22 +1,567 @@
-<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>IRON SECTOR • Karanlıkdere</title>
-<style>
-*{box-sizing:border-box;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}body{margin:0;background:#141917;color:#f4f3e8;overflow:hidden;touch-action:none;font:600 14px Arial,sans-serif;--green:#9cf0c3;--gold:#ffc462}canvas,#ui,#screen{position:fixed;inset:0;width:100%;height:100%}#ui{pointer-events:none}button,#map{pointer-events:auto;cursor:pointer}button,.plate,#map{color:inherit;font:inherit;background:#111916e8;border:1px solid #ffffff37;border-radius:8px;padding:12px;box-shadow:0 4px 18px #0003}button:hover,button.on{border-color:var(--green);color:var(--green);background:#19382f}button:active{transform:scale(.96)}small{font:700 10px monospace;letter-spacing:1.5px;color:var(--green)}.line{display:flex;gap:6px;align-items:center}#bar,#dock,#cam,#tools,#info,#notice{position:absolute}#bar{top:14px;left:14px;min-width:195px}#track{height:4px;background:#713633;margin-top:8px}#hp{height:100%;background:var(--green)}#info{top:14px;left:50%;transform:translateX(-50%);white-space:nowrap}#clock{color:var(--gold);font:700 16px monospace}#tools{right:14px;top:14px}#cam{right:14px;bottom:16px;display:grid;grid-template-columns:repeat(2,44px);font-size:18px}#map{inset:auto auto 16px 14px;width:156px;height:124px;padding:0}#dock{bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap}#dock button{min-width:68px;font-size:12px;padding:10px}#dock small{display:block;margin-top:6px;letter-spacing:0}#status,#notice{display:inline-block;background:#0b110fd9;padding:7px 12px;border-radius:5px;margin-bottom:6px;font-size:12px}#notice{top:24%;left:50%;transform:translateX(-50%);color:var(--gold);text-align:center}
-#screen{display:flex;align-items:center;padding:6vw;background:linear-gradient(90deg,#090f0ff7,#0b1111cf 30%,#10161015 85%),linear-gradient(0deg,#09101088,transparent 55%),url(cover.png) center/cover}
-#panel{max-width:440px}h1{font-size:clamp(55px,7.6vw,120px);line-height:.83;letter-spacing:-.06em;margin:26px 0;font-weight:1000}h1 span{color:var(--green)}p{line-height:1.55;font-weight:400;color:#e0e5df}#start{background:var(--green);color:#10201b;padding:16px 24px;margin-top:10px;letter-spacing:1px}#guide{max-width:410px;font-size:13px;color:#cad4cf}#screen.pause{background:#07120fce}#screen.pause h1{font-size:42px}#screen.pause #panel{margin:auto}#error{color:#ffd098}#again{margin-left:10px}
-@media(max-width:850px),(max-height:540px){#map{width:102px;height:81px;bottom:98px;left:8px}#cam{bottom:98px;right:8px;grid-template-columns:repeat(2,36px)}#bar,#tools,#info{top:8px}#tools{right:8px}#bar{left:8px;min-width:146px}#dock{bottom:max(8px,env(safe-area-inset-bottom))}#dock button{min-width:0;flex:1;padding:9px 5px;font-size:11px}#row{width:min(97vw,454px);gap:3px}button,.plate{padding:8px;font-size:12px}#tools button{height:38px;min-width:35px}#cam button{height:36px}#screen{background-position:60% center;overflow:auto;touch-action:pan-y}#panel{padding:14px;border-radius:10px;background:#08110f9e}#guide{font-size:12px}}
-@media(max-width:600px){#info{top:69px;left:8px;transform:none}#notice{top:27%;width:max-content;max-width:90vw}}
-@media(max-height:540px){#screen{padding:6px 5vw;align-items:flex-start}h1{font-size:36px;margin:9px 0}h1 br{display:none}p{margin:6px 0}#map,#cam{bottom:9px}#row{width:min(59vw,448px)}#notice{top:21%}}
-</style>
-<canvas id="view"></canvas><canvas id="labels"></canvas>
-<div id="ui" hidden>
-<div class="plate" id="bar"><small>01 / KARANLIKDERE</small><div style="margin-top:5px">◇ Köprüyü koru <b id="pct"></b></div><div id="track"><div id="hp"></div></div></div>
-<div id="info" class="plate line"><span id="wave"></span>　<b id="clock"></b></div>
-<div id="tools" class="line"><button id="audioBtn">Ses açık</button><button id="speed">1×</button><button id="pause">Ⅱ</button></div>
-<canvas id="map" width="312" height="248"></canvas>
-<div id="cam" class="line"><button id="plus">+</button><button id="minus">−</button><button id="left">↶</button><button id="right">↷</button></div>
-<div id="dock"><div id="status"></div><div id="row" class="line"></div></div><div id="notice"></div></div>
-<div id="screen"><div id="panel"><small id="tag">◢◢　 IRON SECTOR　 /　 V1.0</small><h1 id="title">IRON <br><span>SECTOR</span></h1>
-<b id="sub">01　 /　 KARANLIKDERE</b><p id="desc">Üç dalga boyunca köprüyü elinde tut. Kırmızı birlikler köprüde yalnız kalırsa kontrolü kaybedersin.</p>
-<p id="guide">Bir birlik seç, sonra gitmesini istediğin yere dokun. Askerler otomatik ateş eder. Kalkan emriyle mevzi al. Haritayı sürükle, iki parmakla yakınlaştır. Mini haritadan konum değiştir.<br>PC · 1–4 birlik seçimi · WASD kamera · Q/E döndür · Boşluk duraklat</p>
-<button id="start" disabled>YÜKLENİYOR…</button><button id="again" hidden>Baştan başla</button><div id="error"></div></div></div>
-<script src="three.min.js"></script><script src="game.js"></script></html>
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+  /><title>IRON SECTOR | Serbest Savaş</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    :root {
+      --m: #adf6c8;
+      --a: #ffbd68;
+      --p: #101a1bee;
+      --b: #ffffff2e;
+      color-scheme: dark;
+    }
+    body {
+      margin: 0;
+      background: #0a1012;
+      color: #f8f8f4;
+      font:
+        600 14px Arial,
+        sans-serif;
+      touch-action: none;
+      overflow: hidden;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button,
+    select {
+      background: #182325e8;
+      border: 1px solid var(--b);
+      font: 600 12px Arial;
+      color: inherit;
+      border-radius: 7px;
+      cursor: pointer;
+      padding: 11px;
+      min-height: 39px;
+    }
+    button.on,
+    button:hover {
+      background: #294137;
+      color: var(--m);
+      border-color: var(--m);
+    }
+    button:active {
+      transform: scale(0.96);
+    }
+    button:disabled {
+      opacity: 0.44;
+    }
+    small,
+    .mono {
+      font: 700 11px monospace;
+      letter-spacing: 1.2px;
+      color: var(--m);
+    }
+    #view,
+    #labels,
+    #screen,
+    #ui {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #screen {
+      background:
+        linear-gradient(90deg, #0a1012 0%, #0b1112e6 28%, #10151418 82%),
+        linear-gradient(0deg, #0b1012aa, transparent 60%),
+        url(cover.png) center/cover;
+      overflow: auto;
+      touch-action: pan-y;
+      display: flex;
+      padding: 4vw 7vw;
+    }
+    #panel {
+      margin: auto 0;
+      width: min(465px, 100%);
+    }
+    h1 {
+      font-size: clamp(54px, 6.7vw, 112px);
+      margin: 20px 0;
+      line-height: 0.82;
+      letter-spacing: -0.065em;
+      font-weight: 1000;
+    }
+    h1 i {
+      color: var(--m);
+      font-style: normal;
+    }
+    h2 {
+      font-size: 22px;
+      letter-spacing: -0.6px;
+      margin: 10px 0;
+    }
+    p {
+      line-height: 1.45;
+      font-weight: 400;
+      color: #d3ddda;
+    }
+    #options {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 14px;
+      margin: 18px 0;
+    }
+    label {
+      font-size: 11px;
+      color: #bac8c4;
+    }
+    select {
+      width: 100%;
+      display: block;
+      margin-top: 5px;
+      color: white;
+    }
+    #start {
+      flex: 1;
+      background: var(--m);
+      color: #10251d;
+      letter-spacing: 1px;
+      height: 46px;
+    }
+    .line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #ui {
+      pointer-events: none;
+    }
+    #ui button,
+    #map,
+    #tray {
+      pointer-events: auto;
+    }
+    #ui > div,
+    #map {
+      position: absolute;
+    }
+    .panel,
+    #map,
+    #status,
+    #notice {
+      background: var(--p);
+      border-radius: 9px;
+      border: 1px solid var(--b);
+      box-shadow: 0 4px 16px #0002;
+      padding: 9px 12px;
+    }
+    #tools {
+      right: 12px;
+      top: 12px;
+    }
+    #stats {
+      top: 12px;
+      left: 12px;
+    }
+    #counts {
+      margin-top: 4px;
+      font-size: 12px;
+    }
+    #map {
+      left: 12px;
+      bottom: 16px;
+      width: 174px;
+      height: 138px;
+      padding: 0;
+      cursor: pointer;
+    }
+    #cam {
+      right: 12px;
+      bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, 40px);
+      gap: 4px;
+    }
+    #cam button {
+      font-size: 16px;
+      padding: 5px;
+    }
+    #dock {
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      text-align: center;
+      width: min(600px, 96%);
+    }
+    #row button,
+    #actions button {
+      flex: 1;
+      padding: 8px 3px;
+    }
+    #actions {
+      margin-top: 4px;
+    }
+    #row small {
+      display: block;
+      letter-spacing: 0px;
+      margin-top: 3px;
+    }
+    #status {
+      display: inline-block;
+      font-size: 12px;
+      margin-bottom: 6px;
+      padding: 6px 10px;
+    }
+    #notice {
+      left: 50%;
+      top: 13%;
+      transform: translateX(-50%);
+      color: var(--a);
+      text-align: center;
+      max-width: 92vw;
+      width: max-content;
+    }
+    #tray {
+      right: 10px;
+      top: 68px;
+      width: 234px;
+      max-height: calc(100% - 96px);
+      overflow: auto;
+      touch-action: pan-y;
+      z-index: 4;
+    }
+    #tray button {
+      margin: 3px 0;
+      width: 100%;
+    }
+    #tray select {
+      margin-bottom: 10px;
+    }
+    #screen.paused {
+      background: #04090bbb;
+    }
+    #screen.paused #panel {
+      margin: auto;
+      background: var(--p);
+      padding: 18px;
+      border-radius: 12px;
+    }
+    #help {
+      font-size: 13px;
+    }
+    @media (max-width: 1000px) {
+      #map {
+        bottom: 148px;
+        width: 120px;
+        height: 95px;
+        left: 6px;
+      }
+      #cam {
+        right: 6px;
+        bottom: 148px;
+      }
+      #tools {
+        top: 6px;
+        right: 6px;
+      }
+      #stats {
+        left: 6px;
+        top: 6px;
+        padding: 7px;
+      }
+      #tools button {
+        padding: 6px;
+      }
+      #dock {
+        bottom: max(6px, env(safe-area-inset-bottom));
+      }
+    }
+    @media (max-width: 620px) {
+      #screen {
+        padding: 16px;
+        background-position: 60% center;
+      }
+      #panel {
+        background: #09110fbd;
+        border-radius: 12px;
+        padding: 15px;
+      }
+      #options {
+        gap: 8px;
+      }
+      select {
+        padding: 6px;
+      }
+      #row button,
+      #actions button {
+        font-size: 10px;
+      }
+      #stats small {
+        font-size: 9px;
+      }
+      #counts {
+        font-size: 10px;
+      }
+      #tools button {
+        font-size: 11px;
+      }
+      #map {
+        width: 101px;
+        height: 80px;
+      }
+      #notice {
+        top: 11%;
+      }
+      #tools {
+        gap: 3px;
+      }
+      #cam {
+        grid-template-columns: repeat(2, 36px);
+      }
+    }
+    @media (max-height: 530px) {
+      #screen {
+        padding: 14px 5vw;
+      }
+      #panel {
+        width: 100%;
+      }
+      h1 {
+        font-size: 34px;
+        margin: 12px 0;
+      }
+      h1 br {
+        display: none;
+      }
+      #options {
+        grid-template-columns: repeat(4, 1fr);
+        margin: 10px 0;
+      }
+      #dock {
+        width: 59%;
+      }
+      #map,
+      #cam {
+        bottom: 10px;
+      }
+      #map {
+        width: 15%;
+        height: auto;
+      }
+      #actions button,
+      #row button {
+        font-size: 10px;
+        min-height: 34px;
+      }
+      #notice {
+        top: 18%;
+      }
+      #panel p {
+        font-size: 12px;
+      }
+    }
+    #extra {
+      margin: 0 auto 4px;
+      justify-content: center;
+    }
+    #extra button {
+      min-height: 31px;
+      padding: 6px 12px;
+    }
+    #screen {
+      background-color: #0a1113;
+    }
+    #start {
+      font-weight: 800;
+    }
+    #tools,
+    #stats,
+    #dock,
+    #map,
+    #cam {
+      filter: drop-shadow(0px 3px 7px #10191533);
+    }
+    @media (max-width: 1000px) and (min-height: 531px) {
+      #map,
+      #cam {
+        bottom: 182px;
+      }
+    }
+    @media (max-height: 530px) {
+      #dock {
+        width: 64%;
+      }
+      #extra button {
+        min-height: 26px;
+        padding: 4px 6px;
+      }
+      #row button,
+      #actions button {
+        padding: 5px 1px;
+      }
+      #status {
+        padding: 3px 6px;
+      }
+    }
+    @media (max-width: 420px) {
+      #extra button {
+        padding: 5px 8px;
+      }
+      #row button,
+      #actions button {
+        font-size: 9.5px;
+      }
+    }
+  </style>
+  <canvas id="view"></canvas
+  ><canvas id="labels"></canvas>
+  <div id="ui" hidden>
+    <div id="stats" class="panel">
+      <small id="sector"></small>
+      <div id="counts"></div>
+    </div>
+    <div class="line" id="tools">
+      <button id="audioBtn">Ses ✓</button><button id="speed">1×</button
+      ><button id="build">+ Birlik</button><button id="pause">Ⅱ</button>
+    </div>
+    <canvas id="map" width="312" height="248"></canvas>
+    <div id="cam">
+      <button id="plus">＋</button><button id="minus">−</button
+      ><button id="left">↶</button><button id="right">↷</button>
+    </div>
+    <div id="dock">
+      <div id="status"></div>
+      <div class="line" id="extra">
+        <button id="attack">Atış</button><button id="enter">Binaya gir</button
+        ><button id="board">Bin / İn</button><button id="layer">Yeraltı</button>
+      </div>
+      <div class="line" id="row"></div>
+      <div id="actions" class="line">
+        <button id="stop">Dur</button><button id="dig">Siper kaz</button
+        ><button id="rescue">İple çek</button><button id="auto">Otonom</button
+        ><button id="special">Keşif</button><button id="follow">Takip</button>
+      </div>
+    </div>
+    <div id="tray" class="panel" hidden>
+      <small>SAHA EDİTÖRÜ</small
+      ><select id="team">
+        <option>Bizim taraf</option>
+        <option>Rakip taraf</option></select
+      ><select id="kind">
+        <option>Piyade timi</option>
+        <option>Sıhhiye ekibi</option>
+        <option>Zırhlı araç</option>
+        <option>Helikopter</option>
+        <option>Tank</option>
+        <option>Yaralı asker</option>
+        <option>Ambulans</option></select
+      ><button id="place">Haritaya yerleştir</button
+      ><button id="switch">Taraf değiştir</button
+      ><button id="truce">Ateşkes</button><button id="close">Kapat</button>
+    </div>
+    <div id="notice"></div>
+  </div>
+  <div id="screen">
+    <div id="panel">
+      <small>◢◢　IRON SECTOR　 /　 V3.0</small>
+      <div id="setup">
+        <h1>IRON <br /><i>SECTOR</i></h1>
+        <h2>Serbest savaş</h2>
+        <div id="options">
+          <label
+            >Bölge<select id="region">
+              <option>Karanlıkdere</option>
+              <option>Bozkır</option>
+              <option>Karlı Geçit</option>
+            </select></label
+          >
+          <label
+            >Komuta<select id="side">
+              <option>Kontrgerilla</option>
+              <option>İsyancılar</option>
+            </select></label
+          >
+          <label
+            >Başlangıç düzeni<select id="preset">
+              <option>Karma kuvvet</option>
+              <option>Yalnızca piyade</option>
+              <option>Boş harita</option>
+              <option>Kurtarma denemesi</option>
+              <option>Fizik denemesi</option>
+            </select></label
+          >
+          <label
+            >Rakip<select id="difficulty">
+              <option>Dengeli</option>
+              <option>Kolay</option>
+              <option>Zorlu</option>
+              <option>Pasif</option>
+            </select></label
+          >
+          <label
+            >Atmosfer<select id="weather">
+              <option>Akşamüstü</option>
+              <option>Yağmur</option>
+              <option>Kar</option>
+              <option>Gece</option>
+            </select></label
+          >
+          <label
+            >Görüntü<select id="quality">
+              <option>Dengeli</option>
+              <option>Yüksek</option>
+              <option>Performans</option>
+            </select></label
+          >
+          <label
+            >Kan izleri<select id="blood">
+              <option>Açık</option>
+              <option>Kapalı</option>
+            </select></label
+          >
+          <label
+            >Kamera<select id="lens">
+              <option>Doğal</option>
+              <option>Gece görüşü</option>
+              <option>Termal filtre</option>
+            </select></label
+          >
+        </div>
+        <p>
+          Bina hasarını denemek için Fizik denemesi düzenini seç. Atış düğmesine
+          basıp bir yapıya dokun.
+        </p>
+      </div>
+      <div id="help" hidden>
+        <h2>Simülasyon duraklatıldı</h2>
+        <p id="report"></p>
+        <p>
+          Birlik düğmesine tekrar dokunarak odaklan. Araziye dokunarak yürü.
+          Siper kazmak için piyade seçip iki nokta işaretle. İple çek emrinden
+          sonra yakındaki yaralıya dokun. Sıhhiyeciler otomatik yardım eder.
+        </p>
+        <p>
+          Haritayı sürükle veya WASD kullan. Tekerlek ya da iki parmakla
+          yakınlaş. Q/E döndürür. Boşluk duraklatır. İsyancılar iki tünel
+          noktası seçebilir. Yakındaki ekibi geçirmek için Geç düğmesine bas.
+          Tüneli izlemek için Yeraltı seç. Kontrgerilla Keşif ile kısa
+          süreliğine gizlenmiş birimleri açığa çıkarır. H arayüzü gizler. 1–5
+          grup seçer.
+        </p>
+        <div class="line">
+          <button id="save">Kaydet</button
+          ><button id="menu">Kuruluma dön</button
+          ><button id="filter">Görünüm</button>
+        </div>
+        <p id="saved"></p>
+      </div>
+      <div class="line">
+        <button id="start" disabled>HAZIRLANIYOR…</button
+        ><button id="load" hidden>Kaydı aç</button>
+      </div>
+      <p id="error"></p>
+    </div>
+  </div>
+  <script src="engine.js"></script>
+  <script src="game.js"></script>
+</html>
