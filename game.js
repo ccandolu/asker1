@@ -32,6 +32,7 @@ Object.assign(sun.shadow.camera, {
   near: 1,
   far: 260,
 });
+sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00016;
 sun.shadow.normalBias = 0.045;
@@ -46,8 +47,9 @@ const geos = [
     new T.BoxGeometry(),
     new T.ConeGeometry(0.5, 1, 7),
     new T.DodecahedronGeometry(0.5),
-    new T.CylinderGeometry(0.5, 0.5, 1, 10),
-    new T.SphereGeometry(0.5, 10, 7),
+    new T.CylinderGeometry(0.5, 0.5, 1, 18),
+    new T.SphereGeometry(0.5, 16, 11),
+    window.bevel(),
   ],
   mat = new T.MeshStandardMaterial({ roughness: 1, flatShading: true }),
   obj = new T.Object3D(),
@@ -73,11 +75,31 @@ function flush(material = mat) {
     a.length = 0;
   });
 }
-const W = 157,
-  N = W * 125,
-  idx = (x, z) => Math.round(x) + 78 + (Math.round(z) + 62) * W,
-  X = (i) => (i % W) - 78,
-  Z = (i) => Math.floor(i / W) - 62;
+const idx = (x, z) => [x, z],
+  X = (i) => i[0],
+  Z = (i) => i[1],
+  wrap = (v) => v - Math.round(v / 200) * 200,
+  home = (i) => (i ? base : -base);
+let edge = 500,
+  base = 400,
+  prep = true,
+  remaining = 0,
+  sites = [],
+  stock = [],
+  queue = [],
+  journal = [],
+  solo = null,
+  observing = false,
+  marksList = [],
+  tx = 0,
+  tz = 0,
+  landMesh,
+  forest = [],
+  offsetUV = { value: new T.Vector2() },
+  aiClock = 0,
+  autoClock = 0,
+  patrols = [];
+scene.add(sun.target);
 
 let grids,
   houses = [],
@@ -99,6 +121,12 @@ const $i = (id) => $(id).selectedIndex,
     "quality",
     "blood",
     "lens",
+    "size",
+    "prepTime",
+    "economy",
+    "intel",
+    "control",
+    "cycle",
   ];
 const atlas = new Image(),
   surfaces = [];
@@ -140,8 +168,8 @@ function river(x, z) {
   return (
     !dry &&
     Math.abs(x) < 9 &&
-    Math.abs(z) > 4.4 &&
-    (!cold || Math.abs(z + 30) > 4.4)
+    Math.abs(wrap(z)) > 4.4 &&
+    (!cold || Math.abs(wrap(z + 30)) > 4.4)
   );
 }
 function inside(x, z, pad = 0) {
@@ -253,7 +281,7 @@ function initMap() {
     }
     for (let x = -100; x < 100; x += 5) rect("#dbcdb188", x, z, 2.4, 0.13);
   }
-  for (let i = 0; i < (dry ? 0 : cold ? 1600 : 320); i++) {
+  for (let i = 0; i < (cold ? 950 : 0); i++) {
     let x = r() * 176 - 88,
       z = r() * 145 - 72;
     if (Math.abs(z) < 5) continue;
@@ -268,7 +296,7 @@ function initMap() {
   water = null;
   if (!dry) {
     water = new T.Mesh(
-      new T.PlaneGeometry(18.2, 200),
+      new T.PlaneGeometry(18.2, edge * 2 + 200),
       new T.ShaderMaterial({
         uniforms: {
           time: { value: 0 },
@@ -280,8 +308,8 @@ function initMap() {
  varying vec2 v;uniform float time,night;
  float hash(vec2 p){return fract(sin(dot(p,vec2(57.6,44.23)))*42568.1);}
  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
- void main(){vec2 a=vec2(v.x*18.,v.y*200.+time*1.4);float q=n(a*1.2)+n(a*vec2(2.,6.)+time*.45)*.46+n(a*vec2(5.,16.))*.27;
- float e=smoothstep(.23,.49,abs(v.x-.5));vec3 color=mix(vec3(.09,.17,.18),vec3(.38,.52,.54),q*.66);color+=vec3(.31)*smoothstep(1.28,1.54,q+e*.22);color*=.68+.32*smoothstep(3.,7.,abs(v.y*200.-100.));gl_FragColor=vec4(color*night,1.);}`,
+ void main(){vec2 a=vec2(v.x*18.,v.y*${edge * 2 + 200}.+time*1.4);float q=n(a*1.2)+n(a*vec2(2.,6.)+time*.45)*.46+n(a*vec2(5.,16.))*.27;
+ float e=smoothstep(.23,.49,abs(v.x-.5));vec3 color=mix(vec3(.09,.17,.18),vec3(.38,.52,.54),q*.66);color+=vec3(.31)*smoothstep(1.28,1.54,q+e*.22);color*=.68+.32*smoothstep(3.,7.,abs(v.y*${edge * 2 + 200}.-100.));gl_FragColor=vec4(color*night,1.);}`,
       }),
     );
     water.rotation.x = -PI / 2;
@@ -306,7 +334,7 @@ function initMap() {
           4,
         );
       }
-    for (let z of cold ? [0, -30] : [0]) {
+    for (let z of bridges()) {
       surf(0, 0.04, z, 19, 0.075, 9.6, 0xadb6c4, 3);
       for (let s of [-1, 1]) {
         block(0, 0.29, z + s * 4.7, 20, 0.48, 0.6, 0x8e8a85);
@@ -351,6 +379,42 @@ function initMap() {
     if (!cold || r() > 0.26)
       building(x, z, 7 + r() * 4, 6 + r() * 2, r() > 0.47 ? 5.8 : 3.4);
   }
+  flush();
+  for (let i of [0, 1]) {
+    baseCamp(i);
+    let x = home(i);
+    for (let k = 0; k < 840; k++) {
+      let a = x + r() * 66 - 33,
+        b = r() * 52 - 26;
+      if (
+        Math.abs(b) < 5.2 ||
+        inside(a, b, 1) ||
+        (Math.abs(a - x) > 14 && b > 2 && b < 17)
+      )
+        continue;
+      block(
+        a,
+        0.14,
+        b,
+        0.09,
+        0.14 + r() * 0.34,
+        0.11,
+        pick([0x827a44, 0x565433, 0xb2a572]),
+        0,
+        r(),
+        r() - 0.5,
+        1,
+      );
+    }
+  }
+  for (let x = -base + 200; x < base; x += 200)
+    for (let z of [-200, 0, 200]) {
+      if (x === -200 && z === 200) continue;
+      if (!x && !z) continue;
+      for (let k of [-1, 1])
+        for (let m of [-1, 1])
+          building(x + k * 18, z + m * 14, 9, 7, r() < 0.5 ? 3.5 : 5.8);
+    }
   flush();
   grove();
   for (let i = 0; i < 4000; i++) {
@@ -417,65 +481,176 @@ function initMap() {
     );
     world.add(rain);
   }
-  grids = [0.65, 1.9].map((b) =>
-    Uint8Array.from(
-      { length: N },
-      (_, i) =>
-        +(
-          Math.abs(X(i)) < 78 &&
-          Math.abs(Z(i)) < 62 &&
-          !(
-            !dry &&
-            Math.abs(X(i)) < 9 + b &&
-            Math.abs(Z(i)) > 4.45 - b &&
-            (!cold || Math.abs(Z(i) + 30) > 4.45 - b)
-          ) &&
-          !inside(X(i), Z(i), b)
-        ),
-    ),
+}
+function bridges() {
+  let a = [];
+  for (let z = -Math.floor(edge / 200) * 200; z <= edge; z += 200) {
+    a.push(z);
+    if (cold && z - 30 > -edge) a.push(z - 30);
+  }
+  return a;
+}
+function relief(x, z) {
+  let h =
+    clamp((Math.abs(wrap(z)) - 47) / 38, 0, 1) *
+    clamp((Math.abs(x) - 10) / 18, 0, 1);
+  return (
+    h *
+    h *
+    (4.5 +
+      2 * Math.cos(x * 0.07 + z * 0.062) +
+      1.7 * Math.sin(z * 0.21 - x * 0.054))
   );
 }
-function route(u, x, z) {
-  if (u.heli) {
-    u.goal = idx(clamp(x, -76, 76), clamp(z, -60, 60));
-    u.path = [u.goal];
-    return;
-  }
-  let grid = grids[+u.car],
-    from = idx(u.x, u.z),
-    dest = idx(clamp(x, -77, 77), clamp(z, -61, 61));
-  let q = new Int32Array(N),
-    prev = new Int32Array(N),
-    n = 1,
-    best = from,
-    d = Infinity;
-  q[0] = from;
-  prev[from] = -1;
-  for (let j = 0; j < n; j++) {
-    let i = q[j],
-      dd = (X(i) - X(dest)) ** 2 + (Z(i) - Z(dest)) ** 2;
-    if (dd < d) {
-      best = i;
-      d = dd;
-    }
-    if (!dd) break;
-    for (let a of [1, -1, W, -W, W + 1, W - 1, 1 - W, -1 - W]) {
-      let k = i + a;
-      if (!grid[k] || prev[k]) continue;
-      if (
-        Math.abs(a) > 1 &&
-        Math.abs(a) != W &&
-        (!grid[i + Math.sign(a) * W] || !grid[k - Math.sign(a) * W])
-      )
-        continue;
-      prev[k] = i;
-      q[n++] = k;
+function stream(force = false) {
+  let x = Math.round(focus.x / 40) * 40,
+    z = Math.round(focus.z / 40) * 40;
+  if (!force && x === tx && z === tz) return;
+  tx = x;
+  tz = z;
+  landMesh.position.set(x, 0, z);
+  offsetUV.value.set(x / 200, -z / 200);
+  let p = terrain.attributes.position;
+  terrain.attributes.color.array.fill(1);
+  for (let i = 0; i < p.count; i++)
+    p.setY(i, relief(x + p.getX(i), z + p.getZ(i)));
+  marks.clearRect(-101, -101, 202, 202);
+  for (let a of marksList) paintMark(...a);
+  for (let [a, b, d] of holes) deform(a, b, d, d * 0.33);
+  for (let t of trenches) {
+    t.built = 0;
+    for (let i = 0; i < t.progress * t.l; i += 0.29) {
+      deform(
+        t.x + ((t.x2 - t.x) * i) / t.l,
+        t.z + ((t.z2 - t.z) * i) / t.l,
+        1.42,
+        1.22,
+        true,
+      );
+      t.built = i + 0.29;
     }
   }
-  u.path = [];
-  for (let i = best; i != from; i = prev[i]) u.path.push(i);
-  u.goal = best;
+  let saved = seed;
+  for (let { g, i, count } of forest) {
+    let n = 0;
+    for (let a = x - 80; a <= x + 80; a += 40)
+      for (let b = z - 80; b <= z + 80; b += 40) {
+        seed =
+          (Math.imul(a + 5113, 73856093) ^
+            Math.imul(b + 721, 19349663) ^
+            (i * 83492791)) >>>
+          0;
+        for (let j = 0; j < Math.floor(count / 25); j++) {
+          let xx = a + r() * 40 - 20,
+            zz = b + r() * 40 - 20,
+            h = 3 + r() * 8;
+          if (
+            (Math.abs(zz - 200) < 34 && xx < -60 && xx > -260) ||
+            (cold && i === 2) ||
+            (!cold && i === 3) ||
+            Math.abs(xx) < 10 ||
+            Math.abs(wrap(zz)) < 7 ||
+            (cold && Math.abs(wrap(zz + 30)) < 7) ||
+            (Math.abs(Math.abs(xx) - base) < 32 && Math.abs(zz) < 26) ||
+            inside(xx, zz, 2)
+          )
+            continue;
+          for (let k = 0; k < 3; k++) {
+            obj.position.set(xx, relief(xx, zz) + h * 0.46, zz);
+            obj.rotation.set(-0.08, (k * PI) / 3 + 0.4, 0);
+            obj.scale.set(h * 0.94, h, 1);
+            obj.updateMatrix();
+            g.setMatrixAt(n++, obj.matrix);
+          }
+        }
+      }
+    g.count = n;
+    g.instanceMatrix.needsUpdate = true;
+    g.frustumCulled = false;
+  }
+  seed = saved;
+  terrain.computeVertexNormals();
+  terrain.attributes.color.needsUpdate =
+    p.needsUpdate =
+    marks.tex.needsUpdate =
+    renderer.shadowMap.needsUpdate =
+      true;
 }
+function route(u, x, z) {
+  x = clamp(x, -edge, edge);
+  z = clamp(z, -edge, edge);
+  if (prep && $i("preset") < 3) x = u.team ? Math.max(x, 0) : Math.min(0, x);
+  let path = [],
+    pad = u.car ? 2 : 0.54;
+  function leg(a, b) {
+    let xx = path.at(-1)?.[0] ?? u.x,
+      zz = path.at(-1)?.[1] ?? u.z;
+    let near = houses.filter(
+      (q) =>
+        q.hp &&
+        Math.abs(q.x - (a + xx) / 2) < Math.abs(a - xx) / 2 + 12 &&
+        Math.abs(q.z - (b + zz) / 2) < Math.abs(b - zz) / 2 + 12,
+    );
+    for (let n = 0; n < 12; n++) {
+      let best = 1,
+        ob;
+      for (let q of near) {
+        let dx = a - xx || 0.00001,
+          dz = b - zz || 0.00001,
+          h = q.w / 2 + pad,
+          w = q.d / 2 + pad;
+        let i = (q.x - xx - h) / dx,
+          j = (q.x - xx + h) / dx,
+          k = (q.z - zz - w) / dz,
+          l = (q.z - zz + w) / dz;
+        let enter = Math.max(Math.min(i, j), Math.min(k, l)),
+          exit = Math.min(Math.max(i, j), Math.max(k, l));
+        if (enter >= 0 && exit >= enter && enter < best) {
+          best = enter;
+          ob = q;
+        }
+      }
+      if (!ob) break;
+      let h = ob.w / 2 + pad + 0.35,
+        w = ob.d / 2 + pad + 0.35;
+      let sides = [];
+      for (let i of [-1, 1])
+        for (let j of [-1, 1]) {
+          if ((xx - ob.x) * i < h - 0.36 && (zz - ob.z) * j < w - 0.36)
+            continue;
+          let cx = ob.x + i * h,
+            cz = ob.z + j * w,
+            d = Math.hypot(cx - xx, cz - zz);
+          if (d < 0.01 || river(cx, cz)) continue;
+          sides.push([cx, cz, d + Math.hypot(a - cx, b - cz)]);
+        }
+      if (!sides.length) break;
+      [xx, zz] = sides.sort((p, q) => p[2] - q[2])[0];
+      path.push([xx, zz]);
+      if (Math.abs(a - ob.x) < h && Math.abs(b - ob.z) < w) return;
+    }
+    path.push([a, b]);
+  }
+  if (u.heli) path.push([x, z]);
+  else {
+    if (!dry && u.x * x < 0) {
+      let bz = bridges().sort(
+          (a, b) =>
+            Math.abs(a - u.z) +
+            Math.abs(a - z) -
+            Math.abs(b - u.z) -
+            Math.abs(b - z),
+        )[0],
+        s = Math.sign(u.x);
+      leg(s * 11, bz);
+      path.push([-s * 11, bz]);
+    }
+    leg(x, z);
+  }
+  u.goal = path.at(-1);
+  u.path = path.reverse();
+}
+
 let units = [],
   elapsed = 0,
   state = "menu",
@@ -488,7 +663,27 @@ const names = ["ALFA", "BRAVO", "SIHHİYE", "ZIRH", "HAVA", "TÜMÜ"],
   dyn = new T.Group();
 scene.add(dyn);
 const mobileMeshes = geos.map((g) => {
-  let m = new T.InstancedMesh(g, mat, 5000);
+  let paint = new T.MeshStandardMaterial({ roughness: 0.81, metalness: 0.14 });
+  paint.onBeforeCompile = (sh) => {
+    sh.vertexShader =
+      "varying vec3 vPanel;\n" +
+      sh.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvPanel=position*vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));",
+      );
+    sh.fragmentShader =
+      "varying vec3 vPanel;\n" +
+      sh.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+ vec3 p=vPanel;
+ float grit=fract(sin(dot(floor(p*115.),vec3(13.17,79.1,48.3)))*438.12);
+ float camRatio=sin(p.x*6.2+p.y*4.+sin(p.z*8.))*cos(p.z*6.-p.y*3.5+sin(p.x*5.))+.23*sin(p.x*21.+p.y*24.+p.z*26.)+.13*sin(dot(p,vec3(71.,33.,56.)));
+ if(diffuseColor.g<.21&&diffuseColor.r>.035&&diffuseColor.b<.14)diffuseColor.rgb*=camRatio>.46?vec3(1.42,1.26,1.08):camRatio<-.24?vec3(.51,.57,.62):vec3(1.);
+ diffuseColor.rgb*=.84+.31*grit;`,
+      );
+  };
+  let m = new T.InstancedMesh(g, paint, 7000);
   m.count = 0;
   m.castShadow = true;
   m.frustumCulled = false;
@@ -501,11 +696,16 @@ function updateModels() {
   mobileMeshes.forEach((m) => (m.count = 0));
   dyn.updateMatrixWorld(true);
   for (let root of dyn.children)
-    if (root.visible)
+    if (
+      root.visible &&
+      (!root.isGroup ||
+        length(root.position, focus) < 154 ||
+        root.position.lengthSq() === 0)
+    )
       root.traverseVisible((b) => {
         if (!b.isMesh) return;
         let m = mobileMeshes[geos.indexOf(b.geometry)];
-        if (m.count >= 5000) return;
+        if (m.count >= 7000) return;
         m.setMatrixAt(m.count, b.matrixWorld);
         m.setColorAt(m.count++, b.material.color);
       });
@@ -545,10 +745,13 @@ let clips = {},
   vol,
   pan;
 const length = (u, v) => Math.hypot(u.x - v.x, u.z - v.z),
-  height = (u) => (u.heli ? 8.6 : u.car ? 2 : 1.25);
+  height = (u) =>
+    u.level ? 4 : u.heli ? u.body.position.y + 0.6 : u.car ? 2 : 1.25;
 function tell(t) {
   $("notice").textContent = t;
   notice = 2.6;
+  journal.unshift(clock(elapsed) + "  " + t);
+  journal.length = Math.min(40, journal.length);
 }
 async function audioInit() {
   if (ctx) {
@@ -587,7 +790,8 @@ function stereo(u) {
   return clamp((x * Math.cos(angle) - z * Math.sin(angle)) / 32, -0.93, 0.93);
 }
 function bang(u, boom = false) {
-  if (!sound || !clips[boom ? 3 : 2] || !master) return;
+  if (length(focus, u) > 185 || !sound || !clips[boom ? 3 : 2] || !master)
+    return;
   let src = ctx.createBufferSource(),
     g = ctx.createGain(),
     p = ctx.createStereoPanner(),
@@ -662,7 +866,34 @@ function spawn(team, kind, x, z, id) {
       think: r(),
       rescued: 0,
     };
+  Object.assign(u, {
+    ammo: heavy ? 40 : 96,
+    fuel: 100,
+    morale: 92,
+    fatigue: 0,
+    xp: 0,
+    call:
+      (heavy
+        ? ["", "", "Pars", "Şahin", "Kaya", "", "Hayat"][kind]
+        : pick([
+            "Efe",
+            "Ali",
+            "Mert",
+            "Cem",
+            "Umut",
+            "Eren",
+            "Tan",
+            "Can",
+            "Kaan",
+            "Bora",
+          ])) +
+      " " +
+      serial,
+    landed: heli && prep,
+    level: 0,
+  });
   units.push(u);
+  turnOnLights(u);
   body.rotation.y = team ? -1.57 : 1.57;
   let sh = part(
     root,
@@ -676,9 +907,9 @@ function spawn(team, kind, x, z, id) {
     3,
   );
   u.shadow = sh;
-  sh.visible = $i("quality") === 2;
+  sh.visible = false;
   if (heli) {
-    body.position.y = 8;
+    body.position.y = u.landed ? 1.48 : 8;
     part(body, 0, 0, 0, 2.62, 2.55, 6.8, c, 4);
     part(body, 0, 0.16, 1.65, 2.38, 2.21, 3.64, 0x243943, 4);
     part(body, 0, 0.6, -4.56, 0.63, 0.68, 6.5, c).rotation.x = 0.14;
@@ -810,6 +1041,13 @@ function spawn(team, kind, x, z, id) {
       part(body, s * 1.31, 1.8, -0.8, 0.22, 0.23, 1.9, 0x554838);
     }
   } else infantry(u);
+  if (heavy) {
+    detail(u);
+    u.body.traverse((m) => {
+      if (m.geometry === geos[0] && Math.min(...m.scale.toArray()) > 0.21)
+        m.geometry = geos[5];
+    });
+  }
   return u;
 }
 function living(i = 5, team = current) {
@@ -889,6 +1127,7 @@ function createRig(u, dx, dz) {
   let yaw = Math.atan2(dx, dz),
     s = Math.sin(yaw),
     c = Math.cos(yaw);
+  u.model.scale.setScalar(1);
   u.body.visible = false;
   const point = (x, y, z = 0) => {
     let p = V(u.x + x * c + z * s, y + ground(u.x, u.z), u.z + z * c - x * s);
@@ -1023,7 +1262,10 @@ const seg = 380,
   stride = seg + 1,
   scale = seg / 200;
 function ground(x, z) {
-  if (!terrain) return 0;
+  if (!terrain || Math.abs(x - tx) >= 99 || Math.abs(z - tz) >= 99)
+    return relief(x, z);
+  x -= tx;
+  z -= tz;
   let i = clamp((100 + x) * scale, 0, seg - 0.001),
     j = clamp((100 + z) * scale, 0, seg - 0.001),
     n = Math.floor(j) * stride + Math.floor(i),
@@ -1041,23 +1283,10 @@ function buildGround(gt) {
   let p = terrain.attributes.position,
     colors = new Float32Array(p.count * 3).fill(1);
   terrain.setAttribute("color", new T.BufferAttribute(colors, 3));
-  for (let i = 0; i < p.count; i++) {
-    let x = p.getX(i),
-      z = p.getZ(i),
-      margin =
-        clamp((Math.abs(z) - 48) / 25, 0, 1) +
-        clamp((Math.abs(x) - 76) / 14, 0, 1);
-    let y =
-      margin *
-      (7 +
-        3 * Math.sin(0.16 * x + 0.12 * z) +
-        3 * Math.cos(0.27 * z - 0.07 * x)) *
-      clamp((Math.abs(x) - 10) / 12, 0, 1);
-    if (Math.abs(z) > 6 && Math.abs(x) > 10 && !inside(x, z, 1))
-      y += 0.078 * Math.sin(1.8 * x) * Math.sin(1.5 * z) + 0.04 * r();
-    p.setY(i, y);
-  }
-  terrain.computeVertexNormals();
+  tx = tz = 0;
+  forest = [];
+  marksList = [];
+  patrols = [];
   terrain.computeBoundingSphere();
   let land = new T.Mesh(
     terrain,
@@ -1067,12 +1296,13 @@ function buildGround(gt) {
       roughness: 0.97,
     }),
   );
+  landMesh = land;
   land.receiveShadow = true;
   world.add(land);
   physics?.free();
   physics = new R.World({ x: 0, y: -9.81, z: 0 });
   physics.createCollider(
-    R.ColliderDesc.cuboid(105, 0.2, 105).setTranslation(0, -0.2, 0),
+    R.ColliderDesc.cuboid(edge, 0.2, edge).setTranslation(0, -0.2, 0),
   );
   if (marks?.tex) marks.tex.dispose();
   let c = document.createElement("canvas");
@@ -1085,14 +1315,15 @@ function buildGround(gt) {
   tex.minFilter = T.LinearFilter;
   marks.tex = tex;
   land.material.onBeforeCompile = (sh) => {
+    sh.uniforms.shift = offsetUV;
     sh.uniforms.impressions = { value: tex };
     sh.uniforms.surfaceNoise = { value: surfaces[3] };
     sh.fragmentShader =
-      "uniform sampler2D impressions;uniform sampler2D surfaceNoise;\n" +
+      "uniform vec2 shift;uniform sampler2D impressions;uniform sampler2D surfaceNoise;\n" +
       sh.fragmentShader.replace(
         "#include <map_fragment>",
         `
- #include <map_fragment>
+ diffuseColor*=texture2D(map,fract(vMapUv+shift));
  vec4 details=texture2D(impressions,vMapUv);
  float grit=texture2D(surfaceNoise,fract(vMapUv*32.)).r;
  diffuseColor.rgb*=clamp(.69+grit*4.7,.76,1.34);
@@ -1112,7 +1343,15 @@ function buildGround(gt) {
   undergroundPath = [];
   lastShadow = 0;
 }
-function imprint(x, z, size, c, angle = 0, h = size) {
+function imprint(...args) {
+  if (marksList.length > 6500) marksList.splice(0, 1500);
+  marksList.push(args);
+  paintMark(...args);
+}
+function paintMark(x, z, size, c, angle = 0, h = size) {
+  x -= tx;
+  z -= tz;
+  if (Math.abs(x) > 103 || Math.abs(z) > 103) return;
   marks.save();
   marks.fillStyle = c;
   marks.translate(x, z);
@@ -1125,6 +1364,8 @@ function imprint(x, z, size, c, angle = 0, h = size) {
 }
 function deform(x, z, radius, depth, trench = false) {
   if (!dry && Math.abs(x) < 9.5) return;
+  x -= tx;
+  z -= tz;
   let p = terrain.attributes.position,
     col = terrain.attributes.color;
   for (
@@ -1191,36 +1432,11 @@ function grove() {
       side: T.DoubleSide,
       color: 0xd2c8b8,
     });
-    let count = dry ? 16 : 100,
+    let count = dry ? 48 : 165,
       g = new T.InstancedMesh(new T.PlaneGeometry(1, 1), m, count * 3);
     g.castShadow = g.receiveShadow = true;
-    let n = 0;
-    for (let j = 0; j < count; j++) {
-      let x = r() * 170 - 85,
-        z = r() * 146 - 73;
-      if (
-        Math.abs(x) < 10 ||
-        Math.abs(z) < 8 ||
-        (cold && Math.abs(z + 30) < 7) ||
-        inside(x, z, 2) ||
-        Math.abs(x + 25) < 3 ||
-        Math.abs(x - 48) < 3
-      )
-        continue;
-      if ((cold && i === 2) || (dry && i === 0)) continue;
-      if (Math.abs(x) < 33 && Math.abs(z) < 11) continue;
-      let h = 4 + r() * 8,
-        y = ground(x, z) + h * 0.46;
-      for (let k = 0; k < 3; k++) {
-        obj.position.set(x, y, z);
-        obj.rotation.set(-0.12, (k * PI) / 3 + 0.4, 0);
-        obj.scale.set(h * 0.98, h, 1);
-        obj.updateMatrix();
-        g.setMatrixAt(n++, obj.matrix);
-      }
-      imprint(x, z, h * 0.23, "#100f0b3b");
-    }
-    g.count = n;
+    forest.push({ g, i, count });
+    world.add(g);
     world.add(g);
   }
 }
@@ -1257,6 +1473,13 @@ function building(x, z, w, d, h) {
     a.castShadow = a.receiveShadow = true;
     parent.add(a);
     return a;
+  }
+  if (h > 5) {
+    b.floor = cube(b.root, stone, 0, 2.8, 0, w - 0.38, 0.11, d - 0.38);
+    cube(b.root, stone, 0, 2.8, d * 0.5 + 0.65, w * 0.62, 0.21, 1.54);
+    cube(b.root, trim, 0, 3.69, d * 0.5 + 1.39, w * 0.62, 0.091, 0.091);
+    for (let a = -2; a <= 2; a++)
+      cube(b.root, trim, a, 3.22, d * 0.5 + 1.39, 0.05, 0.92, 0.05);
   }
   cube(b.root, stone, 0, 0.064, 0, w, 0.15, d);
   cube(
@@ -1322,7 +1545,7 @@ function building(x, z, w, d, h) {
       cube(m, stone, 0, 0.34, 0.08, side / 3, 0.65, 0.24);
       for (let y = 1.68; y < h - 0.1; y += 2.8) {
         if (j === 1 && i === 0 && y < 2) {
-          cube(m, trim, 0, 1.14, 0.18, 1.29, 2.29, 0.12);
+          b.door = cube(m, trim, 0, 1.14, 0.18, 1.29, 2.29, 0.12);
           cube(m, stone, 0, 0.15, 0.46, 1.65, 0.3, 0.75);
           continue;
         }
@@ -1394,15 +1617,6 @@ function damage(b, amount, x, z, quiet = false) {
       bang(b, true);
       tell("Bina çöktü");
     }
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < N; i++)
-        if (
-          Math.abs(X(i) - b.x) < b.w / 2 + 2 &&
-          Math.abs(Z(i) - b.z) < b.d / 2 + 2
-        )
-          grids[j][i] = +(
-            !river(X(i), Z(i)) && !inside(X(i), Z(i), j ? 1.9 : 0.65)
-          );
   }
   renderer.shadowMap.needsUpdate = true;
 }
@@ -1476,6 +1690,7 @@ function cloud(x, y, z, size, kind) {
 }
 function blast(x, z, power = 1, skip = null) {
   let y = ground(x, z);
+  if (length(focus, { x, z }) < 32) shake = 0.38 * power;
   crater(x, z, 1.62 * power);
   debris(x, y + 0.35, z, 8);
   for (let j = 0; j < 8; j++) {
@@ -1507,6 +1722,7 @@ function hurt(u, amount, from) {
   if (!u.hp || u.aboard || u.trip) return;
   u.hp = Math.max(0, u.hp - amount);
   u.hit = 0.28;
+  u.morale = Math.max(0, u.morale - amount * 0.68);
   if (!u.hp) {
     let d = length(u, from) || 1;
     down(u, (u.x - from.x) / d, (u.z - from.z) / d);
@@ -1554,6 +1770,10 @@ function cycleWorld(dt) {
     groundDirty = false;
   }
   for (let b of houses)
+    if (b.floor)
+      b.floor.visible =
+        b.hp > 40 && units.some((u) => u.hp && u.garrison === b && u.level);
+  for (let b of houses)
     b.roof.visible =
       b.hp >= 65 &&
       !(span < 29 && length(focus, b) < 12) &&
@@ -1563,7 +1783,7 @@ function cycleWorld(dt) {
     marks.dirty = false;
     windTime = elapsed;
   }
-  if (elapsed - lastShadow > 0.135 && $i("quality") !== 2) {
+  if (elapsed - lastShadow > ($i("quality") === 2 ? 0.48 : 0.085)) {
     renderer.shadowMap.needsUpdate = true;
     lastShadow = elapsed;
   }
@@ -1581,6 +1801,8 @@ function infantry(u) {
   model.traverse((o) => {
     if (o.isBone) u.joints[o.name] = o;
   });
+  model.scale.setScalar(0.956 + r() * 0.091);
+  model.rotation.y = u.body.rotation.y;
   u.body.visible = false;
   if (u.med) {
     let tag = new T.Mesh(geos[0], new T.MeshBasicMaterial({ color: 0xf3e9dc }));
@@ -1594,7 +1816,11 @@ function animateMan(u, dt, moving, crouch) {
     j = u.t,
     q = Math.sin(j),
     limp = u.hp < 48;
-  u.model.position.set(u.x, ground(u.x, u.z) + (u.garrison ? 0.23 : 0.02), u.z);
+  u.model.position.set(
+    u.x,
+    ground(u.x, u.z) + (u.garrison ? 0.23 + u.level * 2.65 : 0.02),
+    u.z,
+  );
   let desired = u.body.rotation.y,
     rot = u.model.rotation.y;
   u.model.rotation.y +=
@@ -1602,7 +1828,7 @@ function animateMan(u, dt, moving, crouch) {
     Math.min(1, dt * 11);
   b.Hips.position.y =
     0.92 +
-    (moving ? Math.abs(q) * 0.058 : 0) -
+    (moving ? Math.abs(q) * 0.058 : -0.045) -
     (crouch ? 0.32 : limp ? 0.09 : 0);
   b.Spine.rotation.set(
     (moving ? 0.26 : 0.09) +
@@ -1612,6 +1838,9 @@ function animateMan(u, dt, moving, crouch) {
     0.08 * q,
     limp ? 0.13 : 0,
   );
+  b.Head.rotation.y =
+    moving || u.aim ? 0 : 0.32 * Math.sin(elapsed * 0.93 + u.uid);
+  b.Spine.rotation.x += 0.014 * Math.sin(elapsed * 2.3 + u.uid);
   b.Head.rotation.x = -b.Spine.rotation.x * 0.57;
   for (let id of ["L", "R"]) {
     let sign = id === "L" ? 1 : -1,
@@ -1620,18 +1849,20 @@ function animateMan(u, dt, moving, crouch) {
       ? a * (limp && id === "L" ? 0.32 : 0.64) - 0.23
       : crouch
         ? -1.1
-        : -0.12;
+        : -0.25 + sign * 0.17 * Math.cos(u.uid * 7);
     b["Shin" + id].rotation.x = moving
       ? 0.26 + 0.75 * Math.max(-a, 0)
       : crouch
         ? 1.86
-        : 0.17;
+        : 0.32 - sign * 0.08;
+    b["Thigh" + id].rotation.z = moving ? 0 : sign * -0.13;
     b["Arm" + id].rotation.x = u.job
       ? 0.48 * Math.sin(elapsed * 9)
       : moving
         ? 0.18 * a
         : 0;
     b["Elbow" + id].rotation.z = 0.12 * sign;
+    if (u.yielded) b["Arm" + id].rotation.x = -2.68;
   }
 }
 function syncFallen(u) {
@@ -1663,7 +1894,11 @@ function syncFallen(u) {
   u.rig.group.visible = false;
 }
 function tracks(u) {
-  if (u.heli || (u.lastTrack && length(u, u.lastTrack) < (u.car ? 0.39 : 0.72)))
+  if (
+    length(focus, u) > 116 ||
+    u.heli ||
+    (u.lastTrack && length(u, u.lastTrack) < (u.car ? 0.39 : 0.72))
+  )
     return;
   u.lastTrack = { x: u.x, z: u.z };
   let a = -u.body.rotation.y;
@@ -1752,7 +1987,14 @@ function ride(u, dt) {
   }
 }
 function loadCrew() {
-  let apc = living(3).find((v) => v.kind === 2);
+  let apc =
+    squad().find((v) => v.kind === 2) ||
+    living(3)
+      .filter((v) => v.kind === 2)
+      .sort(
+        (a, b) =>
+          length(a, squad()[0] || focus) - length(b, squad()[0] || focus),
+      )[0];
   if (!apc) return tell("Zırhlı araç gerekli");
   let riders = units.filter((v) => v.aboard === apc);
   apc.rampTime = 3;
@@ -1760,7 +2002,7 @@ function loadCrew() {
     unload(apc);
     return;
   }
-  let a = living(selected)
+  let a = squad()
     .filter((u) => !u.heavy && !u.trip && !u.aboard && length(apc, u) < 12)
     .slice(0, 6);
   if (!a.length) return tell("Araca yakın piyade seç");
@@ -1778,8 +2020,8 @@ function unload(apc) {
   let a = apc.body.rotation.y,
     i = 0;
   for (let u of units.filter((u) => u.aboard === apc)) {
-    let x = clamp(apc.x - 3.3 * Math.sin(a), -76, 76),
-      z = clamp(apc.z - 3.3 * Math.cos(a), -60, 60);
+    let x = clamp(apc.x - 3.3 * Math.sin(a), -edge, edge),
+      z = clamp(apc.z - 3.3 * Math.cos(a), -edge, edge);
     u.x = inside(x, z) || river(x, z) ? apc.x : x;
     u.z = inside(x, z) || river(x, z) ? apc.z : z;
     u.aboard = null;
@@ -1796,7 +2038,9 @@ function strike(v) {
   );
   if (mode === "enter") {
     if (!b) return tell("Ayakta bir bina seç");
-    let a = living(selected).filter((u) => !u.heavy && !u.trip && !u.aboard);
+    let a = squad()
+      .filter((u) => !u.heavy && !u.trip && !u.aboard)
+      .slice(0, 6);
     a.forEach((u, j) => {
       order(u, b.x, b.z + b.d / 2 + 1);
       u.enter = b;
@@ -1805,9 +2049,16 @@ function strike(v) {
     mode = "";
     return tell(a.length ? "Bina girişi işaretlendi" : "Piyade seç");
   }
+  if (prep) return tell("Hazırlıkta atış kapalı");
   if (cease) return tell("Önce ateşkesi kaldır");
-  let u = living(selected).find(
-    (u) => u.heavy && !u.med && length(u, v) < 42 && !u.reload,
+  let u = squad().find(
+    (u) =>
+      u.heavy &&
+      !u.landed &&
+      u.ammo > 0 &&
+      !u.med &&
+      length(u, v) < 42 &&
+      !u.reload,
   );
   if (!u) return tell("Yakındaki hazır zırhlı, tank veya helikopteri seç");
   u.reload = 1.6;
@@ -1837,6 +2088,11 @@ function testRange() {
 
 function down(u, dx, dz) {
   u.root.visible = true;
+  u.pending = [];
+  if (u.tow) {
+    u.tow.towed = null;
+    u.tow = null;
+  }
   if (u.kind === 2) unload(u);
   if (u.heavy) {
     u.body.traverse((b) => {
@@ -2001,7 +2257,7 @@ function covered(u) {
 }
 function clearLine(a, b) {
   if (a.heli || b.heli) return true;
-  if (a.garrison || b.garrison) return length(a, b) < 12;
+  if (a.garrison || b.garrison) return length(a, b) < (a.level ? 28 : 18);
   let d = length(a, b);
   for (let i = 0; i < d; i += 1)
     if (inside(a.x + ((b.x - a.x) * i) / d, a.z + ((b.z - a.z) * i) / d))
@@ -2009,6 +2265,10 @@ function clearLine(a, b) {
   return true;
 }
 function fire(u, v) {
+  if (prep || cease || u.landed || u.yielded) return;
+  if ($i("economy") && u.ammo <= 0) return;
+  if ($i("economy")) u.ammo--;
+  u.xp++;
   let a = V(u.x, height(u) + ground(u.x, u.z), u.z),
     b = V(v.x, (v.groundShot ? 0.16 : height(v)) + ground(v.x, v.z), v.z),
     d = b.sub(a),
@@ -2055,7 +2315,8 @@ function fx(dt) {
         let dmg =
           (u.tank ? 56 : u.heli ? 18 : u.car ? 22 : 13) *
           (covered(v) ? 0.38 : v.stop ? 0.77 : 1) *
-          (v.heavy && !u.heavy ? 0.52 : 1);
+          (v.heavy && !u.heavy ? 0.52 : 1) *
+          (v.garrison?.hp ? 0.54 : 1);
         hurt(v, dmg, u);
         if (u.tank) blast(pos.x, pos.z, 0.8, v);
       }
@@ -2079,17 +2340,20 @@ function fx(dt) {
   }
 }
 function order(u, x, z) {
-  if (u.trip || u.aboard) return;
+  if (u.trip || u.aboard || u.towed) return;
+  u.retreat = false;
   u.enter = null;
   u.garrison = null;
+  u.level = 0;
   detach(u);
+  u.pending = [];
   u.stop = false;
   u.auto = false;
   u.job = null;
   route(u, x, z);
 }
 function command(x, z) {
-  let a = living(selected).filter((u) => !u.aboard && !u.trip),
+  let a = squad().filter((u) => !u.aboard && !u.trip),
     k = Math.ceil(Math.sqrt(a.length));
   a.forEach((u, i) =>
     order(
@@ -2103,13 +2367,28 @@ function command(x, z) {
   );
 }
 function walk(u, dt) {
-  if (!u.path.length) return false;
+  if (
+    u.yielded ||
+    !u.path.length ||
+    (u.heavy && u.fuel <= 0) ||
+    (u.heli && u.body.position.y < 4)
+  )
+    return false;
   let k = u.path.at(-1),
     dx = X(k) - u.x,
     dz = Z(k) - u.z,
     d = Math.hypot(dx, dz),
-    f = Math.min(1, (dt * u.v * (u.hp < 48 ? 0.59 : 1)) / (d || 0.001));
+    f = Math.min(
+      1,
+      (dt *
+        u.v *
+        (u.fatigue > 80 ? 0.62 : 1) *
+        (u.car && u.hp < u.max * 0.45 ? 0.5 : 1) *
+        (u.hp < 48 ? 0.59 : 1)) /
+        (d || 0.001),
+    );
   if (d > 0.01) u.body.rotation.y = Math.atan2(dx, dz);
+  if (u.heavy && $i("economy")) u.fuel = Math.max(0, u.fuel - d * f * 0.01);
   u.x += dx * f;
   u.z += dz * f;
   if (f === 1) u.path.pop();
@@ -2130,13 +2409,16 @@ function hiddenUnit(u) {
   );
 }
 function tick(dt) {
+  shake = Math.max(0, shake - dt * 2);
   elapsed += dt;
+  manage(dt);
   notice -= dt;
   scan = Math.max(0, scan - dt);
   cooldown = Math.max(0, cooldown - dt);
   for (let u of units) {
     if (u.model) u.model.visible = !u.aboard && !!u.trip === under;
     if (u.hp <= 0) {
+      if (u.heavy) u.root.visible = true;
       fallen(u, dt);
       continue;
     }
@@ -2157,17 +2439,30 @@ function tick(dt) {
         ((u.rampTime ? -2.15 : 0) - u.ramp.rotation.x) * Math.min(1, dt * 6);
     }
     if (u.hit) u.hit = Math.max(0, u.hit - dt);
+    if (u.retreat && length(u, { x: home(u.team), z: 0 }) < 10) {
+      u.retreat = false;
+      u.morale = 62;
+      u.auto = u.team !== current || observing;
+    }
     if (u.enter && !u.path.length) {
       let b = u.enter;
       if (b.hp && length(u, b) < 10) {
         u.garrison = b;
-        u.x = b.x + ((u.slot % 3) - 1) * 1.41;
-        u.z = b.z + ((Math.floor(u.slot / 3) % 3) - 1) * 1.28;
+        if (b.door) {
+          b.door.position.set(-0.65, 1.14, 0.78);
+          b.door.rotation.y = 1.51;
+        }
+        u.x = b.x + ((u.slot % 3) - 1) * b.w * 0.31;
+        u.z = b.z + (Math.floor(u.slot / 3) % 2 ? 1 : -1) * (b.d * 0.5 - 0.65);
         u.stop = true;
       }
       u.enter = null;
     }
-    if (u.garrison && !u.garrison.hp) u.garrison = null;
+    if (u.garrison && !u.garrison.hp) {
+      u.garrison = null;
+      u.level = 0;
+      u.stop = false;
+    }
     u.root.visible =
       !hiddenUnit(u) ||
       u.team === current ||
@@ -2177,9 +2472,15 @@ function tick(dt) {
     let enemy = u.team !== current,
       active = !enemy || $i("difficulty") !== 3;
     if (u.heli) {
-      u.blades.rotation.y += dt * 37;
+      u.blades.rotation.y += dt * (u.landed ? 3 : 37);
       u.tail.rotation.x += dt * 46;
-      u.body.position.y = 8 + 0.21 * Math.sin(elapsed * 2);
+      if (u.path.length) u.landed = false;
+      u.body.position.y += clamp(
+        (u.landed ? 1.48 : 8 + 0.21 * Math.sin(elapsed * 2)) -
+          u.body.position.y,
+        -dt * 2,
+        dt * 2,
+      );
     }
     if (u.think <= 0) {
       u.think = 0.41 + r() * 0.39;
@@ -2205,6 +2506,7 @@ function tick(dt) {
           (v) =>
             v.hp > 0 &&
             !v.trip &&
+            !v.yielded &&
             !v.aboard &&
             v.team !== u.team &&
             (!hiddenUnit(v) || length(u, v) < 10),
@@ -2212,7 +2514,7 @@ function tick(dt) {
         .sort((a, b) => length(u, a) - length(u, b));
       let range = u.heli ? 29 : u.car ? 25 : 19;
       u.aim =
-        !cease && active && !u.med
+        !cease && active && !u.med && !u.yielded && u.ammo > 0
           ? targets.find(
               (v) =>
                 length(u, v) < (hiddenUnit(u) ? 10 : range) && clearLine(u, v),
@@ -2220,6 +2522,7 @@ function tick(dt) {
           : null;
       if (
         u.auto &&
+        !u.retreat &&
         active &&
         !cease &&
         !u.patient &&
@@ -2248,8 +2551,13 @@ function tick(dt) {
       u.z = t.z + (t.z2 - t.z) * t.progress;
       if (t.progress === 1) {
         u.job = null;
-        u.stop = true;
-        tell("Siper hazır");
+        if (u.pending?.length) {
+          u.job = u.pending.shift();
+          route(u, u.job.x, u.job.z);
+        } else {
+          u.stop = true;
+          tell("Siper hazır");
+        }
       }
     } else {
       moving = walk(u, dt);
@@ -2298,11 +2606,12 @@ function tick(dt) {
               : -0.08),
       );
     }
+    motion(u, dt, moving);
     if (u.model) {
       u.model.visible = u.root.visible && !under;
       animateMan(u, dt, moving, crouch);
     }
-    u.root.position.set(u.x, 0.095 + (u.heli ? 0 : ground(u.x, u.z)), u.z);
+    u.root.position.set(u.x, 0.026 + (u.heli ? 0 : ground(u.x, u.z)), u.z);
     u.shadow.rotation.y = u.body.rotation.y;
     if (!u.heavy && u.team === 1 && u.stop && !u.patient)
       u.body.position.y = -0.285;
@@ -2335,13 +2644,38 @@ function setup(save) {
   anchor = null;
   elapsed = 0;
   injuries = saves = 0;
-  cease = false;
+  prep = save ? save.prep : true;
+  remaining = save ? save.remaining : [-1, 180, 300, 600, 900][$i("prepTime")];
+  cease = prep;
+  edge = 500 * 2 ** $i("size");
+  base = 200 * Math.floor((edge - 50) / 200);
+  stock =
+    save?.stock ||
+    [0, 1].map(() => ({
+      money: 2400,
+      fuel: 600,
+      supply: 900,
+      wood: 650,
+      men: 45,
+      food: 600,
+    }));
+  queue = save?.queue || [];
+  journal = save?.journal || [];
+  sites = [];
+  solo = null;
+  aiClock = autoClock = 0;
+  observing = save ? save.observing : !!$i("control");
   current = $i("side");
   initMap();
+  groups4 = {};
+  boxStart = null;
+  cinema = false;
+  placeWorld();
   windTime = 0;
   layer(false);
   let preset = $i("preset");
   if (save) {
+    for (let a of save.extras) facility(...a);
     for (let [i, hp] of (save.buildings || []).entries()) {
       let b = houses[i];
       if (b) damage(b, 100 - hp, b.x, b.z, true);
@@ -2360,7 +2694,9 @@ function setup(save) {
         u.wound = d.wound;
         u.demo = d.demo;
       }
+      Object.assign(u, d.stats);
       u.hp = d.hp;
+      u.pending = (d.pending || []).map((k) => trenches[k]);
       u.auto = d.auto;
       u.stop = d.stop;
       u.path = d.path;
@@ -2372,6 +2708,7 @@ function setup(save) {
       let u = units[i];
       u.aboard = units[d.carrier];
       u.garrison = houses[d.room];
+      u.enter = houses[d.enter];
       u.trip = d.trip;
     });
     injuries = save.injuries;
@@ -2385,31 +2722,37 @@ function setup(save) {
     v.demo = true;
   } else if (preset !== 2) {
     for (let team of [0, 1]) {
-      let s = team ? 1 : -1;
+      let x = home(team),
+        s = team ? -1 : 1;
       for (let j = 0; j < 2; j++)
         for (let i = 0; i < 6; i++)
           spawn(
             team,
             0,
-            s * (12 + (i % 3) * 1.81 + j * 7),
-            -4 + j * 8 + Math.floor(i / 3) * 1.93 + r() * 0.38,
+            x + s * (3 + (i % 3) * 1.65 + r() * 0.4),
+            -3 + j * 7 + Math.floor(i / 3) * 1.8 + r() * 0.42,
             j,
           );
-      spawn(team, 1, s * 23, -3, 2);
+      spawn(team, 1, x + s * 1, -3, 2);
       if (!preset) {
-        spawn(team, 2, s * 20, 0);
-        spawn(team, 3, s * 30, 6);
+        spawn(team, 2, x - s * 4, 1);
+        spawn(team, 4, x + s * 6, -9);
+        spawn(team, 6, x - s * 9, -5);
+        spawn(team, 3, x - s * 17, 9);
       }
     }
   }
-  focus.set(preset === 4 ? -22 : current ? 17 : -17, 0, preset === 4 ? -7 : 0);
-  angle = preset === 4 ? -0.34 : 0.28;
-  span =
-    preset === 4
-      ? Math.max(30, (32 * innerHeight) / innerWidth)
-      : preset === 3
-        ? 25
-        : initial();
+  focus.set(
+    ...(save?.view || [
+      preset === 4 ? -22 : preset === 3 ? (current ? 22 : -22) : home(current),
+      0,
+      preset === 4 ? -7 : 0,
+    ]),
+  );
+  angle = save?.angle ?? (current ? -0.69 : 0.69);
+  span = save?.span ?? Math.max(26, (42 * innerHeight) / innerWidth);
+  stream(true);
+  for (let u of units) if (observing) u.auto = true;
   speed = 1;
   $("speed").textContent = "1×";
   select(preset === 4 ? 3 : preset === 3 ? 2 : 0);
@@ -2421,11 +2764,25 @@ function setup(save) {
       ? "+ Birlik ile sahayı kur"
       : preset === 3
         ? "Sıhhiye • Otomatik kurtarma"
-        : "Serbest savaş • + Birlik ile düzenle",
+        : prep
+          ? "Hazırlık • İki taraf da ateş etmiyor"
+          : "Saha yüklendi",
   );
 }
 function snapshot() {
   return {
+    view: focus.toArray(),
+    span,
+    angle,
+    prep,
+    remaining,
+    observing,
+    queue,
+    stock,
+    journal,
+    extras: sites
+      .filter((b) => b.extra)
+      .map((b) => [b.team, b.type, b.x, b.z, true]),
     buildings: houses.map((b) => b.hp),
     holes,
     tunnels,
@@ -2437,8 +2794,22 @@ function snapshot() {
     cease,
     trenches: trenches.map((t) => [t.x, t.z, t.x2, t.z2, t.progress]),
     units: units.map((u) => ({
+      stats: {
+        yielded: u.yielded,
+        prepared: u.prepared,
+        ammo: u.ammo,
+        fuel: u.fuel,
+        morale: u.morale,
+        fatigue: u.fatigue,
+        xp: u.xp,
+        call: u.call,
+        landed: u.landed,
+        level: u.level,
+        slot: u.slot,
+      },
       carrier: units.indexOf(u.aboard),
       room: houses.indexOf(u.garrison),
+      enter: houses.indexOf(u.enter),
       trip: u.trip,
       team: u.team,
       kind: u.kind,
@@ -2452,6 +2823,7 @@ function snapshot() {
       stop: u.stop,
       path: u.path,
       goal: u.goal,
+      pending: (u.pending || []).map((t) => trenches.indexOf(t)),
       job: trenches.indexOf(u.job),
       angle: u.body.rotation.y,
     })),
@@ -2491,13 +2863,17 @@ function camera() {
   let h = span / 2,
     w = (h * innerWidth) / innerHeight;
   Object.assign(cam, { left: -w, right: w, top: h, bottom: -h });
-  focus.x = clamp(focus.x, -74, 74);
-  focus.z = clamp(focus.z, -59, 59);
+  focus.x = clamp(focus.x, -edge, edge);
+  focus.z = clamp(focus.z, -edge, edge);
   cam.position.set(
     focus.x + Math.sin(angle) * 150,
     150,
     focus.z + Math.cos(angle) * 150,
   );
+  if (shake > 0) {
+    cam.position.x += Math.sin(elapsed * 122) * shake;
+    cam.position.z += Math.cos(elapsed * 98) * shake;
+  }
   cam.lookAt(focus);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
@@ -2535,24 +2911,28 @@ function hud() {
   if ($("ui").hidden) return;
   mini.fillStyle = dry ? "#665138" : cold ? "#737a77" : "#343e32";
   mini.fillRect(0, 0, 312, 248);
+  mini.fillStyle = "#938365";
+  for (let z of bridges()) mini.fillRect(0, 124 + (z * 124) / edge - 1, 312, 2);
   if (!dry) {
-    mini.fillStyle = "#254653";
-    mini.fillRect(138, 0, 36, 248);
+    mini.fillStyle = "#508096";
+    mini.fillRect(154, 0, 4, 248);
   }
-  mini.fillStyle = "#8a8072";
-  mini.fillRect(0, 115, 312, 18);
-  if (cold) mini.fillRect(0, 55, 312, 18);
   for (let b of houses)
-    mini.fillRect(156 + b.x * 2 - b.w, 124 + b.z * 2 - b.d, b.w * 2, b.d * 2);
+    mini.fillRect(155 + (b.x * 156) / edge, 123 + (b.z * 124) / edge, 2, 2);
+  for (let i of [0, 1]) {
+    mini.strokeStyle = i === current ? g : red;
+    mini.strokeRect(149 + (home(i) * 156) / edge, 117, 14, 14);
+  }
   for (let t of trenches) {
     mini.strokeStyle = "#ecad59";
     mini.beginPath();
-    mini.moveTo(156 + t.x * 2, 124 + t.z * 2);
-    mini.lineTo(156 + t.x2 * 2, 124 + t.z2 * 2);
+    mini.moveTo(156 + (t.x * 156) / edge, 124 + (t.z * 124) / edge);
+    mini.lineTo(156 + (t.x2 * 156) / edge, 124 + (t.z2 * 124) / edge);
     mini.stroke();
   }
   for (let u of units) {
-    if (u.aboard || !!u.trip !== under || (u.hp <= 0 && !u.wound)) continue;
+    if (!seen(u) || u.aboard || !!u.trip !== under || (u.hp <= 0 && !u.wound))
+      continue;
     if (
       hiddenUnit(u) &&
       u.team !== current &&
@@ -2561,21 +2941,29 @@ function hud() {
       continue;
     let c = u.team === current ? g : red;
     mini.fillStyle = c;
-    mini.fillRect(153 + 2 * u.x, 121 + 2 * u.z, 6, 6);
-    let [x, y] = project(u.x, u.heli ? 8 : ground(u.x, u.z), u.z);
+    mini.fillRect(153 + (u.x * 156) / edge, 121 + (u.z * 124) / edge, 6, 6);
+    let [x, y] = project(
+      u.x,
+      u.heli ? u.body.position.y : ground(u.x, u.z),
+      u.z,
+    );
+    if (u.yielded) marker(x, y - 24, "Teslim", "#ffffff");
     if (u.wound) {
       if (u.team === current)
         marker(x, y - 17, "✚ " + (u.demo ? "" : Math.ceil(u.wound)), "#ffbc69");
       continue;
     }
-    if (u.team === current && (selected === 5 || selected === u.id)) {
+    if (
+      u.team === current &&
+      (solo ? solo.includes(u) : selected === 5 || selected === u.id)
+    ) {
       pen.strokeStyle = "#a3ffcfba";
       pen.lineWidth = 1.35;
       pen.beginPath();
       let s = clamp((innerHeight / span) * (u.heavy ? 2.9 : 0.72), 4, 70);
       pen.ellipse(x, y, s, s * 0.68, 0, 0, 7);
       pen.stroke();
-      if (u.path.length && u === living(selected)[0]) {
+      if (u.path.length && u === squad()[0]) {
         pen.strokeStyle = "#b4ffe4b0";
         pen.setLineDash([4, 6]);
         pen.beginPath();
@@ -2600,7 +2988,7 @@ function hud() {
     if (current || scan) {
       marker(...project(t.x, 0.25, t.z), "T" + (i + 1), "#ffca86");
       mini.fillStyle = "#ffc783";
-      mini.fillRect(153 + t.x * 2, 121 + t.z * 2, 7, 7);
+      mini.fillRect(153 + (t.x * 156) / edge, 121 + (t.z * 124) / edge, 7, 7);
     }
   }
   $("special").textContent = current
@@ -2629,7 +3017,7 @@ function hud() {
     let a = living(j).filter((u) => !u.aboard && !!u.trip === under);
     buttons[j].lastChild.textContent = a.length || "–";
     buttons[j].disabled = !a.length;
-    if (!a.length || j === 5) continue;
+    if (!a.length || j === 5 || span < 10) continue;
     let [x, y] = project(
       a.reduce((v, u) => v + u.x, 0) / a.length,
       j === 4 ? 10 : 3,
@@ -2651,15 +3039,20 @@ function hud() {
     [0, 1],
   ]) {
     let v = unproject(x * innerWidth, y * innerHeight);
-    mini.lineTo(156 + v.x * 2, 124 + v.z * 2);
+    mini.lineTo(156 + (v.x * 156) / edge, 124 + (v.z * 124) / edge);
   }
   mini.closePath();
   mini.stroke();
-  let a = living(selected),
+  let a = squad(),
     u = a[0],
     t = a.find((u) => u.job);
   $("status").textContent = mode
     ? {
+        chain: anchor
+          ? "Hat kaz • Devam noktası seç"
+          : "Hat kaz • İlk noktayı seç",
+        box: "Seçmek için bir alan çiz",
+        facility: "Yapı için boş alan seç",
         attack: "Atış • Zemine veya binaya dokun",
         enter: "Giriş • Bir binaya dokun",
         tunnel: "Tünel " + (tunnels.length + 1) + " • Araziye dokun",
@@ -2667,7 +3060,7 @@ function hud() {
         rescue: "Yakın yaralıya dokun",
         dig: anchor ? "Siperin bitişini seç" : "Siperin başlangıcını seç",
       }[mode]
-    : names[selected] +
+    : (solo ? solo.length + " seçili" : names[selected]) +
       "  ·  " +
       (!a.length
         ? "Birlik yok"
@@ -2696,7 +3089,10 @@ function hud() {
     Math.floor(elapsed / 60) +
     ":" +
     String(Math.floor(elapsed % 60)).padStart(2, "0");
+  $("chain").classList.toggle("on", mode === "chain");
+  $("box").classList.toggle("on", mode === "box");
   $("stop").textContent = current ? "Gizlen" : "Dur";
+  extraHud();
   $("counts").textContent =
     "Biz " +
     living().length +
@@ -2710,6 +3106,7 @@ function chooseMode(m) {
   anchor = null;
 }
 function select(i) {
+  solo = null;
   selected = i;
   mode = "";
   anchor = null;
@@ -2756,6 +3153,7 @@ function pause() {
   $("setup").hidden = true;
   $("help").hidden = false;
   $("load").hidden = true;
+  $("restore").hidden = true;
   $("report").textContent =
     $("region").value +
     " • " +
@@ -2782,7 +3180,7 @@ $("menu").onclick = () => location.reload();
 $("pause").onclick = pause;
 $("save").onclick = () => {
   try {
-    localStorage.setItem("iron3", JSON.stringify(snapshot()));
+    localStorage.setItem("iron4", JSON.stringify(snapshot()));
     $("saved").textContent = "Saha bu tarayıcıya kaydedildi.";
   } catch {
     $("saved").textContent = "Tarayıcı depolama izni vermedi.";
@@ -2790,7 +3188,7 @@ $("save").onclick = () => {
 };
 $("load").onclick = () => {
   audioInit();
-  setup(JSON.parse(localStorage.getItem("iron3")));
+  setup(JSON.parse(localStorage.getItem("iron4")));
 };
 $("filter").onclick = () => {
   $("lens").selectedIndex = ($i("lens") + 1) % 3;
@@ -2803,7 +3201,8 @@ $("audioBtn").onclick = () => {
   else ctx?.suspend();
 };
 $("speed").onclick = () => {
-  speed = speed === 1 ? 2 : speed === 2 ? 0.5 : 1;
+  let rates = [1, 2, 5, 15, 30, 0.25, 0.5];
+  speed = rates[(rates.indexOf(speed) + 1) % rates.length];
   $("speed").textContent = speed + "×";
 };
 $("build").onclick = () => {
@@ -2828,12 +3227,13 @@ $("switch").onclick = () => {
   tell("Komuta değişti");
 };
 $("truce").onclick = () => {
+  if (prep) return tell("Önce hazırlığı bitir");
   cease = !cease;
   for (let u of units) if (u.auto) u.path = [];
   tell(cease ? "Ateşkes başladı" : "Ateşkes bitti");
 };
 $("stop").onclick = () => {
-  for (let u of living(selected)) {
+  for (let u of squad()) {
     order(u, u.x, u.z);
     u.path = [];
     u.stop = true;
@@ -2841,7 +3241,7 @@ $("stop").onclick = () => {
   chooseMode("");
 };
 $("auto").onclick = () => {
-  let a = living(selected),
+  let a = squad(),
     flag = !a.every((u) => u.auto);
   for (let u of a) {
     u.stop = false;
@@ -2852,7 +3252,7 @@ $("auto").onclick = () => {
 };
 $("follow").onclick = () => (follow = !follow);
 $("dig").onclick = () => {
-  if (!living(selected).some((u) => !u.heavy)) return tell("Piyade seç");
+  if (!squad().some((u) => !u.heavy)) return tell("Piyade seç");
   chooseMode("dig");
 };
 $("rescue").onclick = () => chooseMode("rescue");
@@ -2887,7 +3287,7 @@ $("special").onclick = () => {
     chooseMode("tunnel");
     return;
   }
-  let a = living(selected).filter((u) => !u.heavy),
+  let a = squad().filter((u) => !u.heavy),
     n = 0;
   for (let u of a) {
     let i = tunnels.findIndex((t) => length(u, t) < 5);
@@ -2912,6 +3312,14 @@ $("layer").onclick = () => {
 };
 function tap(v, x, y, button) {
   if (under) return tell("Komuta için yüzeye dön");
+  if (
+    prep &&
+    $i("preset") < 3 &&
+    mode !== "place" &&
+    mode !== "facility" &&
+    v.x * (current ? 1 : -1) < 0
+  )
+    return tell("Hazırlıkta kendi bölgenden çıkamazsın");
   if (mode === "attack" || mode === "enter") {
     let hits = new T.Raycaster();
     hits.setFromCamera(
@@ -2925,7 +3333,7 @@ function tap(v, x, y, button) {
       )
       .find((h) => h.object.visible && h.object.parent.visible);
     if (hit) v = hit.point;
-    if (Math.abs(v.x) < 78 && Math.abs(v.z) < 62) strike(v);
+    if (Math.abs(v.x) < edge && Math.abs(v.z) < edge) strike(v);
     if (mode === "enter") mode = "";
     return;
   }
@@ -2941,7 +3349,7 @@ function tap(v, x, y, button) {
         }),
     );
     if (!victim) return tell("Kendi yaralını seç");
-    let u = living(selected)
+    let u = squad()
       .filter(
         (u) =>
           !u.heavy &&
@@ -2967,12 +3375,13 @@ function tap(v, x, y, button) {
       });
     if (a) {
       select(a.id);
+      if (a.root) solo = [a];
       return;
     }
   }
   if (
-    Math.abs(v.x) > 76 ||
-    Math.abs(v.z) > 60 ||
+    Math.abs(v.x) > edge ||
+    Math.abs(v.z) > edge ||
     inside(v.x, v.z) ||
     river(v.x, v.z)
   )
@@ -2991,11 +3400,14 @@ function tap(v, x, y, button) {
     }
     return;
   }
+  if (mode === "facility") return construct(v);
   if (mode === "place") {
     let kind = $i("kind"),
       team = $i("team") ? 1 - current : current,
       n = kind === 0 ? 5 : kind === 1 ? 2 : 1;
-    if (units.length + n > 110) return tell("110 birim sınırı");
+    if (units.length + queue.reduce((n, q) => n + q.n, 0) + n > 110)
+      return tell("110 birim sınırı");
+    if ($i("economy")) return recruit(team, kind, n, v);
     let a;
     for (let i = 0; i < n; i++) {
       let x = v.x + (i % 3) * 1.32,
@@ -3003,8 +3415,8 @@ function tap(v, x, y, button) {
       if (
         inside(x, z, 0.45) ||
         river(x, z) ||
-        Math.abs(x) > 76 ||
-        Math.abs(z) > 60
+        Math.abs(x) > edge ||
+        Math.abs(z) > edge
       )
         continue;
       a = spawn(team, kind === 5 ? 0 : kind, x, z);
@@ -3019,7 +3431,7 @@ function tap(v, x, y, button) {
     tell("Sahaya eklendi");
     return;
   }
-  if (mode === "dig") {
+  if (mode === "dig" || mode === "chain") {
     if (!anchor) {
       if (!dry && Math.abs(v.x) < 10) return tell("Karada başla");
       anchor = v;
@@ -3032,10 +3444,26 @@ function tap(v, x, y, button) {
       if ((!dry && Math.abs(a.x) < 10) || inside(a.x, a.z, 1))
         return tell("Su, köprü veya yapı üzerinde kazı yapılamaz");
     }
-    let u = living(selected)
+    let u = squad()
       .filter((u) => !u.heavy && !u.aboard && !u.trip)
       .sort((a, b) => length(a, anchor) - length(b, anchor))[0];
     if (!u) return tell("Piyade seç");
+    if (mode === "chain") {
+      if (!chainWorker || !chainWorker.hp) {
+        chainWorker = u;
+        order(u, anchor.x, anchor.z);
+      }
+      let w = chainWorker,
+        newJob = dig(anchor.x, anchor.z, v.x, v.z);
+      if (w.job) (w.pending ??= []).push(newJob);
+      else {
+        order(w, anchor.x, anchor.z);
+        w.job = newJob;
+      }
+      anchor = v;
+      tell("Sonraki noktayı seç veya Hat kaz ile bitir");
+      return;
+    }
     order(u, anchor.x, anchor.z);
     u.job = dig(anchor.x, anchor.z, v.x, v.z);
     mode = "";
@@ -3045,7 +3473,7 @@ function tap(v, x, y, button) {
   command(v.x, v.z);
 }
 function zoom(f) {
-  span = clamp(span * f, 7, 120);
+  span = clamp(span * f, 5, Math.min(105, (155 * innerHeight) / innerWidth));
 }
 $("plus").onclick = () => zoom(0.8);
 $("minus").onclick = () => zoom(1.25);
@@ -3055,9 +3483,9 @@ $("map").onpointerdown = (e) => {
   follow = false;
   let m = $("map").getBoundingClientRect();
   focus.set(
-    ((e.clientX - m.x) / m.width) * 156 - 78,
+    ((e.clientX - m.x) / m.width) * 2 * edge - edge,
     0,
-    ((e.clientY - m.y) / m.height) * 124 - 62,
+    ((e.clientY - m.y) / m.height) * 2 * edge - edge,
   );
 };
 const points = new Map();
@@ -3074,10 +3502,25 @@ overlay.onwheel = (e) => {
 overlay.onpointerdown = (e) => {
   if (state !== "play") return;
   overlay.setPointerCapture(e.pointerId);
+  if (e.shiftKey || mode === "box") {
+    boxStart = [e.clientX, e.clientY];
+    return;
+  }
   points.set(e.pointerId, { x: e.clientX, y: e.clientY });
   dragged = points.size > 1;
 };
 overlay.onpointermove = (e) => {
+  if (boxStart) {
+    let [x, y] = boxStart;
+    $("rubber").hidden = false;
+    Object.assign($("rubber").style, {
+      left: Math.min(x, e.clientX) + "px",
+      top: Math.min(y, e.clientY) + "px",
+      width: Math.abs(x - e.clientX) + "px",
+      height: Math.abs(y - e.clientY) + "px",
+    });
+    return;
+  }
   let t = points.get(e.pointerId);
   if (!t) return;
   if (points.size === 2) {
@@ -3096,6 +3539,7 @@ overlay.onpointermove = (e) => {
 };
 overlay.onpointercancel = (e) => points.delete(e.pointerId);
 overlay.onpointerup = (e) => {
+  if (boxStart) return boxFinish(e);
   if (!points.delete(e.pointerId) || dragged || state !== "play") return;
   if ($("ui").hidden) {
     $("ui").hidden = false;
@@ -3110,6 +3554,17 @@ window.onkeydown = (e) => {
     return;
   }
   if (state !== "play") return;
+  if (e.ctrlKey && /^[1-5]$/.test(e.key)) {
+    e.preventDefault();
+    groups4[e.key] = squad();
+    tell("Grup " + e.key + " kaydedildi");
+    return;
+  }
+  if (e.shiftKey && groups4[e.key]) {
+    select(5);
+    solo = groups4[e.key].filter((u) => u.team === current);
+    return;
+  }
   if (e.code === "KeyH") $("ui").hidden = !$("ui").hidden;
   keys[e.code] = 1;
   if (/^[1-5]$/.test(e.key)) select(+e.key - 1);
@@ -3130,14 +3585,27 @@ function frame(t) {
     focus.z += (z * Math.cos(angle) - x * Math.sin(angle)) * dt * span;
     for (let d = dt * speed; d > 0 && state === "play"; d -= 0.033)
       tick(Math.min(0.033, d));
-    if (follow && living(selected).length) {
-      let u = living(selected)[0];
+    if (follow && squad().length) {
+      let u = squad()[0];
       focus.lerp(V(u.x, 0, u.z), 0.18);
     }
     aimSpot.value.copy(focus);
     zoomLevel.value = span;
+    if (cinema) angle += dt * 0.18;
     camera();
+    stream();
+    sun.target.position.copy(focus);
+    sun.position.copy(focus).add(V(-83, 71, -40));
+    for (let b of houses) b.root.visible = length(b, focus) < 145;
+    for (let u of units) {
+      if (length(u, focus) > 150 || !seen(u)) {
+        u.root.visible = false;
+        if (u.model) u.model.visible = false;
+      }
+    }
     ambient();
+    bustle();
+    shadowUnits();
     updateModels();
     renderer.render(scene, cam);
     hud();
@@ -3160,9 +3628,854 @@ atlas.onload = async () => {
   $("start").textContent = "SAHAYI AÇ　→";
   $("start").disabled = false;
   try {
-    $("load").hidden = !localStorage.getItem("iron3");
+    $("load").hidden = !localStorage.getItem("iron4");
+    $("restore").hidden = !localStorage.getItem("iron4auto");
   } catch {}
 };
 atlas.onerror = () => ($("error").textContent = "atlas.png yüklenemedi");
 atlas.src = "atlas.png";
 requestAnimationFrame(frame);
+
+function clock(t) {
+  return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+}
+function squad() {
+  return solo
+    ? solo.filter((u) => u.hp && u.team === current)
+    : living(selected);
+}
+function seen(u) {
+  return (
+    u.team === current ||
+    observing ||
+    !$i("intel") ||
+    scan > 0 ||
+    units.some(
+      (v) =>
+        v.team === current &&
+        v.hp &&
+        !v.aboard &&
+        length(u, v) < (v.heli && !v.landed ? 110 : v.level ? 75 : 48),
+    )
+  );
+}
+function facility(team, type, x, z, extra = false) {
+  building(x, z, type === 4 ? 12 : 9, 7, type === 0 ? 5.8 : 3.4);
+  let b = houses.at(-1);
+  Object.assign(b, { type, team, extra });
+  sites.push(b);
+  let color = team ? 0xd97849 : 0x57b5a4;
+  for (let a of [-1, 1]) block(x, 2.77, z + a * 3.72, b.w, 0.34, 0.08, color);
+  if (type === 2)
+    for (let a of [0, 1.57]) block(x, 5.5, z, 2.3, 0.18, 0.55, 0xc93721, 0, a);
+  if (type === 0) {
+    block(x + 3, 5, z + 0.6, 0.09, 10, 0.09, 0x363932);
+    block(x + 4.1, 9, z + 0.6, 2.2, 1.14, 0.06, color);
+  }
+  if (type === 4) {
+    block(x, 1.42, z + 3.8, 5.8, 2.84, 0.2, 0x37382e);
+    for (let j = 0; j < 11; j++)
+      block(x, 0.2 + j * 0.24, z + 3.93, 5.64, 0.21, 0.06, 0x686651);
+  }
+  if (type === 3 || type === 5)
+    for (let j = 0; j < 4; j++)
+      block(
+        x - 3 + j * 1.8,
+        1.15,
+        z + 5,
+        1.6,
+        2.3,
+        1.6,
+        type === 5 ? 0x4d5b62 : 0x73654f,
+        0,
+        0,
+        0,
+        3,
+      );
+  if (type === 6) padMark(x + (team ? -3 : 3), z + 21);
+  if (extra) {
+    flush();
+    renderer.shadowMap.needsUpdate = true;
+  }
+}
+function padMark(x, z) {
+  block(x, 0.028, z, 13, 0.05, 13, 0x595950);
+  for (let k = 0; k < 48; k++) {
+    let a = (k * PI) / 24;
+    block(
+      x + Math.sin(a) * 5,
+      0.06,
+      z + Math.cos(a) * 5,
+      0.69,
+      0.02,
+      0.25,
+      0xdacfb0,
+      0,
+      a,
+    );
+  }
+  for (let k of [-1, 1]) block(x + k * 1.5, 0.06, z, 0.48, 0.02, 5, 0xfbf3da);
+  block(x, 0.06, z, 3, 0.02, 0.53, 0xfbf3da);
+}
+function baseCamp(i) {
+  let x = home(i),
+    s = i ? -1 : 1;
+  for (let [j, k, l] of [
+    [0, -7, -17],
+    [1, 7, -18],
+    [2, 19, -17],
+    [3, 21, 14],
+    [4, 6, 17],
+    [5, -8, 20],
+    [6, -20, -12],
+  ])
+    facility(i, j, x + s * k, l);
+
+  for (let a of [-1, 1]) {
+    for (let k = -26; k <= 26; k++) {
+      if (Math.abs(k) < 6) continue;
+      for (let j = 0; j < 3; j++)
+        block(
+          x + a * 28,
+          0.2 + 0.33 * j,
+          k,
+          0.76,
+          0.44,
+          1.21,
+          pick([0x76684b, 0x998967, 0x897355]),
+          0,
+          0.04 * r(),
+          0,
+          4,
+        );
+    }
+    for (let k = -28; k <= 28; k += 3) {
+      block(x + k, 1.1, a * 25, 0.13, 2.2, 0.13, 0x494942);
+      for (let j = 0; j < 4; j++)
+        block(x + k + 1.5, 0.48 + j * 0.5, a * 25, 3, 0.038, 0.038, 0x484742);
+    }
+  }
+  for (let k = 0; k < 9; k++) {
+    let a = x + s * (12 + (k % 3) * 1.27),
+      b = 10 + Math.floor(k / 3) * 1.2;
+    block(a, 0.53, b, 1.2, 1.06, 1.1, 0x6b5739);
+    for (let t of [-1, 1])
+      block(a + t * 0.4, 0.54, b, 0.06, 1.1, 1.14, 0x282920);
+  }
+}
+function construct(v) {
+  let s = stock[current];
+  if (
+    Math.abs(v.x) < 18 ||
+    inside(v.x, v.z, 8) ||
+    Math.abs(wrap(v.z)) > 39 ||
+    units.some((u) => length(u, v) < 7)
+  )
+    return tell("Düz ve geniş boş bir alan seç");
+  if ($i("economy")) {
+    if (s.wood < 120 || s.money < 250)
+      return tell("250 kredi ve 120 malzeme gerekli");
+    s.wood -= 120;
+    s.money -= 250;
+  }
+  facility(current, $i("site"), v.x, v.z, true);
+  mode = "";
+  tell("Tesis kuruldu");
+}
+function recruit(team, kind, n, v) {
+  let s = stock[team],
+    cost = [150, 110, 380, 680, 540, 30, 280][kind],
+    type = [1, 2, 4, 6, 4, 2, 2][kind];
+  if (
+    !sites.some(
+      (b) => b.team === team && b.type === type && b.hp && length(b, v) < 60,
+    )
+  )
+    return tell($("site").options[type].text + " yakınında konum seç");
+  if (s.money < cost || s.men < n) return tell("Kredi veya personel yetersiz");
+  s.money -= cost;
+  s.men -= n;
+  queue.push({ team, kind, n, x: v.x, z: v.z, time: cost / 25 });
+  mode = "";
+  tell("Üretim başladı");
+}
+function commence() {
+  prep = cease = false;
+  remaining = 0;
+  for (let u of units)
+    if (u.auto) {
+      u.landed = false;
+      u.stop = false;
+      u.job = null;
+      u.path = [];
+    }
+  tell("Telsiz • Hazırlık tamamlandı. Saha aktif.");
+  if (sound && window.speechSynthesis) {
+    let v = new SpeechSynthesisUtterance("Hazırlık tamam. Saha aktif.");
+    v.lang = "tr-TR";
+    v.volume = 0.55;
+    window.speechSynthesis.speak(v);
+  }
+}
+function manage(dt) {
+  if (prep && remaining >= 0 && (remaining -= dt) <= 0) commence();
+  if ($i("cycle")) {
+    let daylight =
+      0.5 + 0.5 * Math.cos(elapsed / 115 + (atmosphere === 3 ? PI : 0));
+    sun.intensity = 0.24 + daylight * 2;
+    scene.children[0].intensity = 0.36 + daylight;
+  }
+  for (let q of queue)
+    if ((q.time -= dt) <= 0) {
+      for (let j = 0; j < q.n; j++) {
+        let u = spawn(
+          q.team,
+          q.kind === 5 ? 0 : q.kind,
+          q.x + (j % 3) * 1.6,
+          q.z + Math.floor(j / 3) * 1.8,
+        );
+        if (q.kind === 5) {
+          down(u, 0, 0);
+          u.demo = true;
+        }
+      }
+      tell("Birlik hazır");
+    }
+  queue = queue.filter((q) => q.time > 0);
+  if (elapsed > autoClock + 60) {
+    autoClock = elapsed;
+    try {
+      localStorage.setItem("iron4auto", JSON.stringify(snapshot()));
+    } catch {}
+  }
+  if (elapsed - aiClock < 1) return;
+  aiClock = elapsed;
+  for (let i of [0, 1]) {
+    let a = living(5, i),
+      f = sites.filter((b) => b.team === i && b.hp),
+      s = stock[i],
+      count = (t) => f.filter((b) => b.type === t).length,
+      pow = count(5) ? 1 : 0.3;
+    s.money += count(0) * pow * 5;
+    s.men += count(1) * 0.09;
+    s.fuel += count(3);
+    s.supply += count(3) * 3;
+    s.wood += pow * count(4);
+    s.food = Math.max(0, s.food + count(3) - a.length * 0.04);
+    for (let u of a) {
+      let near = (t) => f.some((b) => b.type === t && length(u, b) < 28);
+      if (near(u.heavy ? 4 : 2)) u.hp = Math.min(u.max, u.hp + 3);
+      if ($i("economy") && near(3)) {
+        let d = Math.min(s.supply, (u.heavy ? 40 : 96) - u.ammo),
+          e = Math.min(s.fuel, 100 - u.fuel);
+        u.ammo += d;
+        s.supply -= d;
+        u.fuel += e;
+        s.fuel -= e;
+      }
+      u.fatigue = clamp(u.fatigue + (u.path.length ? 0.29 : -1.4), 0, 100);
+      u.morale = clamp(
+        u.morale + (!s.food && $i("economy") ? -0.5 : u.aim ? -0.12 : 0.5),
+        0,
+        100,
+      );
+      if (
+        !prep &&
+        !u.yielded &&
+        !u.heavy &&
+        u.morale < 26 &&
+        !u.retreat &&
+        !u.aboard &&
+        !u.trip
+      ) {
+        order(u, home(i), 0);
+        u.retreat = true;
+      }
+      if (
+        !prep &&
+        !u.heavy &&
+        u.morale < 12 &&
+        u.hp < 25 &&
+        !u.patient &&
+        !u.aboard &&
+        !u.trip &&
+        !u.yielded
+      ) {
+        u.stop = true;
+        u.path = [];
+        u.auto = false;
+        u.yielded = true;
+        u.retreat = false;
+        tell(u.call + " teslim oldu");
+      }
+      if (u.heavy && u.hp < u.max * 0.45 && length(focus, u) < 100)
+        cloud(u.x, 2, u.z, 1.4, "dust");
+    }
+    if (
+      prep &&
+      (observing || i !== current) &&
+      $i("difficulty") !== 3 &&
+      $i("preset") < 2
+    ) {
+      let s = i ? -1 : 1;
+      for (let [j, u] of a.entries()) {
+        if (u.prepared || u.heli || u.med) continue;
+        u.prepared = true;
+        route(
+          u,
+          home(i) + s * (u.car ? 34 : 37 + (j % 6) * 1.9),
+          u.car ? (u.tank ? -5 : 5) : -3 + Math.floor(j / 6) * 8,
+        );
+        if (j === 0) u.job = dig(home(i) + s * 37, -3, home(i) + s * 37, 4);
+      }
+    }
+  }
+}
+function motion(u, dt, moving) {
+  if (!u.heavy) return;
+  if (u.tow) {
+    let t = u.tow;
+    if (!t.hp || !u.hp) {
+      t.towed = null;
+      u.tow = null;
+    } else if (length(u, t) > 6.7) {
+      let a = Math.atan2(u.x - t.x, u.z - t.z);
+      t.x = u.x - 6.7 * Math.sin(a);
+      t.z = u.z - 6.7 * Math.cos(a);
+      t.path = [];
+      t.body.rotation.y = a;
+    }
+  }
+  if (u.car) {
+    let a = u.body.rotation.y,
+      x = Math.sin(a),
+      z = Math.cos(a);
+    u.body.rotation.x =
+      clamp(
+        (ground(u.x - 2 * x, u.z - 2 * z) - ground(u.x + 2 * x, u.z + 2 * z)) /
+          4,
+        -0.4,
+        0.4,
+      ) + (moving ? 0.018 * Math.sin(u.t) : 0);
+    u.body.rotation.z = moving ? 0.016 * Math.cos(u.t * 0.7) : 0;
+    if (moving) for (let w of u.wheels) w.rotation.x += dt * u.v * 1.8;
+  }
+  if (moving && length(u, focus) < 60 && r() < dt * 2)
+    cloud(u.x, u.heli ? 0.35 : 0.54, u.z, u.heli ? 2 : 0.5, "dust");
+}
+function detail(u) {
+  let b = u.body,
+    c = u.c,
+    d = 0x212421,
+    m = 0x494b3e,
+    q = u.turret;
+  u.wheels = [];
+  if (u.heli) {
+    for (let s of [-1, 1]) {
+      part(b, s * 0.91, 0.18, 2.24, 0.104, 1.78, 0.09, d).rotation.x = 0.42;
+      part(b, s * 0.53, 0.9, 1.86, 1.16, 0.09, 0.12, d);
+      part(b, s * 1.28, 0.08, 0.6, 0.08, 1.52, 0.09, d);
+      part(b, s * 1.28, -0.67, -0.46, 0.09, 0.11, 2.32, d);
+      part(b, s * 0.7, 1.13, -2.1, 0.65, 0.62, 0.82, d, 3).rotation.x = PI / 2;
+      part(
+        b,
+        s * 1.27,
+        0.4,
+        -1.63,
+        0.16,
+        0.13,
+        0.14,
+        s > 0 ? 0xae2318 : 0x21c57a,
+        4,
+      );
+      for (let j = 0; j < 3; j++)
+        part(
+          b,
+          s * 1.1,
+          -0.67,
+          0.68 + j * 0.34,
+          0.35,
+          0.35,
+          0.4,
+          m,
+          3,
+        ).rotation.x = PI / 2;
+      for (let a of [0, 1.57])
+        part(
+          u.blades,
+          s * 5.81 * Math.cos(a),
+          0.04,
+          s * 5.81 * Math.sin(a),
+          0.35,
+          0.05,
+          0.22,
+          0xe4b23e,
+        ).rotation.y = -a;
+    }
+    part(b, 0, 0.13, 2.82, 0.1, 1.65, 0.11, d).rotation.x = -0.61;
+    part(b, 0, -0.68, 2.94, 0.68, 0.62, 0.71, d, 4);
+    return;
+  }
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < 5; j++) {
+      let z = -2.1 + j * 1.05,
+        w = group(b, s * 1.78, 0.61, z);
+      u.wheels.push(w);
+      for (let k = 0; k < 6; k++) {
+        let a = (k * PI) / 3;
+        part(
+          w,
+          0,
+          0.218 * Math.sin(a),
+          0.218 * Math.cos(a),
+          0.05,
+          0.057,
+          0.057,
+          0x837c6b,
+        );
+      }
+      if (u.tank)
+        for (let k = 0; k < 5; k++)
+          part(
+            b,
+            s * 1.37,
+            0.123,
+            z + (k - 2) * 0.21,
+            0.79,
+            0.11,
+            0.147,
+            0x323129,
+          );
+    }
+    part(b, s * 1.05, 1.44, 3.05, 0.36, 0.23, 0.13, 0xf7deb1);
+    part(b, s * 1.2, 1.28, -2.84, 0.27, 0.14, 0.08, 0x9e341c);
+    part(b, s * 1.45, 2.25, 1.64, 0.065, 0.65, 0.064, m);
+    part(b, s * 1.46, 2.56, 1.64, 0.22, 0.29, 0.11, d);
+    for (let j = 0; j < 9; j++)
+      part(b, s * 0.73, 2.126, -2.42 + j * 0.113, 0.86, 0.053, 0.063, d);
+    if (q) {
+      part(q, s * 0.86, 0.02, -0.59, 0.71, 0.68, 2.04, c).rotation.y = s * 0.17;
+      for (let j = 0; j < 4; j++)
+        part(
+          q,
+          s * 1.17,
+          0.03,
+          -0.96 + j * 0.51,
+          0.35,
+          0.51,
+          0.47,
+          j % 2 ? m : c,
+        ).rotation.z = s * 0.33;
+      for (let j = 0; j < 3; j++)
+        part(
+          q,
+          s * 0.84,
+          0.33,
+          0.51 + j * 0.21,
+          0.13,
+          0.51,
+          0.13,
+          d,
+          3,
+        ).rotation.z = -s * 0.64;
+      part(q, s * 0.96, 1.11, -1.15, 0.028, 1.88, 0.028, d);
+    }
+  }
+  if (q) {
+    part(q, 0, 0.13, 1.39, 0.34, 1.55, 0.34, c, 3).rotation.x = PI / 2;
+    part(q, 0.45, 0.76, -0.42, 0.12, 0.52, 0.12, d, 3);
+    part(q, 0.45, 0.98, -0.17, 0.21, 0.19, 0.89, m);
+    part(q, 0.45, 0.98, 0.67, 0.07, 0.07, 1.05, d);
+  }
+}
+function extraHud() {
+  let u = squad()[0],
+    s = stock[current];
+  $("ready").textContent = prep
+    ? "HAZIRIM · " + (remaining < 0 ? "∞" : clock(Math.ceil(remaining)))
+    : cease
+      ? "ATEŞKES"
+      : "SAHA AKTİF";
+  $("info").textContent =
+    edge / 500 +
+    " km  ·  " +
+    (prep ? "HAZIRLIK" : observing ? "İZLEME" : "KOMUTA") +
+    (u
+      ? "\n" +
+        u.call +
+        "   " +
+        Math.ceil((u.hp / u.max) * 100) +
+        "%   ·   Moral " +
+        Math.floor(u.morale) +
+        "   ·   Yorgunluk " +
+        Math.floor(u.fatigue)
+      : "") +
+    ($i("economy")
+      ? "\nKredi " +
+        ~~s.money +
+        " · Malzeme " +
+        ~~s.wood +
+        " · Personel " +
+        ~~s.men +
+        "\nYakıt " +
+        ~~s.fuel +
+        " · Mühimmat " +
+        ~~s.supply +
+        " · Gıda " +
+        ~~s.food +
+        (u
+          ? "\nBirim  " +
+            ~~u.ammo +
+            " mermi" +
+            (u.heavy ? " · %" + ~~u.fuel + " yakıt" : "")
+          : "")
+      : "") +
+    (queue.length ? "\nÜretim  " + Math.ceil(queue[0].time) + " sn" : "");
+  if (!$("tray").hidden) $("log").textContent = journal.join("\n");
+  if (!under && span > 20)
+    for (let b of sites)
+      if (b.hp && length(b, focus) < 70 && (b.team === current || !$i("intel")))
+        marker(
+          ...project(b.x, b.h + 1, b.z),
+          $("site").options[b.type].text,
+          b.team === current ? "#e8daba" : "#fe9b77",
+        );
+}
+$("ready").onclick = () => {
+  if (prep) commence();
+  else $("truce").click();
+};
+$("home").onclick = () => {
+  follow = false;
+  focus.set(home(current), 0, 0);
+};
+$("mid").onclick = () => {
+  follow = false;
+  focus.set(0, 0, 0);
+};
+for (let [id, act] of Object.entries({
+  buildSite: () => chooseMode("facility"),
+  returnBase: () => command(home(current), 0),
+  floor: () => {
+    for (let u of squad()) if (u.garrison?.h > 5) u.level = 1 - u.level;
+  },
+  exitB: () => {
+    for (let u of squad())
+      if (u.garrison) order(u, u.garrison.x, u.garrison.z + 6);
+  },
+  landing: () => {
+    for (let u of squad())
+      if (u.heli) {
+        u.path = [];
+        u.auto = false;
+        u.landed = !u.landed;
+      }
+  },
+  spectate: () => {
+    observing = !observing;
+    for (let u of units) {
+      u.auto = observing || u.team !== current;
+      if (u.auto) u.stop = false;
+    }
+    tell(observing ? "İzleme açık" : "Komuta sende");
+  },
+}))
+  $(id).onclick = () => {
+    $("tray").hidden = true;
+    act();
+  };
+function download(blob, name) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+}
+$("export").onclick = () =>
+  download(
+    new Blob([JSON.stringify(snapshot())], { type: "application/json" }),
+    "Iron-Sector-V4.json",
+  );
+$("import").onclick = () => $("file").click();
+$("file").onchange = async (e) => {
+  try {
+    let d = JSON.parse(await e.target.files[0].text());
+    if (
+      !d.stock ||
+      !Array.isArray(d.units) ||
+      d.units.length > 110 ||
+      d.options.length !== opts.length
+    )
+      throw Error();
+    setup(d);
+    $("tray").hidden = true;
+  } catch {
+    tell("Geçersiz saha kaydı");
+  }
+};
+let recorder;
+$("record").onclick = () => {
+  try {
+    if (recorder?.state === "recording") {
+      recorder.stop();
+      return;
+    }
+    let stream = $("view").captureStream(30),
+      chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => chunks.push(e.data);
+    recorder.onstop = () => {
+      download(
+        new Blob(chunks, { type: recorder.mimeType }),
+        "Saha." + (recorder.mimeType.includes("mp4") ? "mp4" : "webm"),
+      );
+      stream.getTracks().forEach((t) => t.stop());
+      $("record").textContent = "Video kaydı";
+    };
+    recorder.start();
+    $("record").textContent = "Kaydı bitir";
+    $("tray").hidden = true;
+    tell("Görüntü kaydı açık");
+  } catch {
+    tell("Tarayıcı kayıt desteklemiyor");
+  }
+};
+
+$("restore").onclick = () => {
+  audioInit();
+  setup(JSON.parse(localStorage.getItem("iron4auto")));
+};
+let boxStart = null,
+  groups4 = {},
+  cinema = false,
+  shake = 0,
+  ruined = [],
+  lastFrame = 0;
+function placeWorld() {
+  patrols = [];
+  // Railway on the northern shelf
+  for (let s of [-1, 1])
+    block(0, 0.17, -200 + s * 0.81, edge * 2, 0.23, 0.11, 0x484645);
+  for (let x = -edge; x < edge; x += 1.5)
+    block(x, 0.09, -200, 0.32, 0.17, 2.6, 0x483525);
+  block(0, 0.035, -200, edge * 2, 0.08, 3.6, 0x68635a);
+  for (let i = 0; i < 6; i++) {
+    let t = group(dyn);
+    patrols.push({ t, i, rail: true });
+    let col = i ? pick([0x7a4231, 0x4f6462, 0x8f744f]) : 0x943926;
+    part(t, 0, 0.64, 0, 11, 0.42, 2.85, 0x252627);
+    part(t, 0, 2, 0, 10.6, 2.46, 2.74, col, 5);
+    for (let k of [-1, 1]) {
+      for (let x of [-4, -3, 3, 4])
+        part(t, x, 0.51, k * 1.12, 0.82, 0.31, 0.82, 0x202225, 3).rotation.x =
+          PI / 2;
+      if (i)
+        for (let x = -5; x < 5; x += 0.55)
+          part(t, x, 2, k * 1.38, 0.09, 2.35, 0.07, col);
+      else
+        for (let x of [-4, 4])
+          part(t, x, 2.65, k * 1.38, 1.51, 0.7, 0.1, 0x223336);
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    let t = group(dyn);
+    patrols.push({ t, i });
+    let c = pick([0x9b4839, 0xb9b7a4, 0x5d6c71, 0x3e4845]);
+    part(t, 0, 0.64, 0, 4.24, 0.78, 1.79, c, 5);
+    part(t, -0.13, 1.15, 0, 2.64, 0.78, 1.65, 0x293336, 5);
+    part(t, -0.13, 1.53, 0, 2.33, 0.11, 1.58, c);
+    for (let s of [-1, 1])
+      for (let a of [-1, 1])
+        part(
+          t,
+          s * 1.34,
+          0.41,
+          a * 0.83,
+          0.73,
+          0.27,
+          0.73,
+          0x191d1f,
+          3,
+        ).rotation.x = PI / 2;
+  }
+  // runway and apron
+  let x = -160,
+    z = 200;
+  block(x, 0.045, z, 174, 0.1, 23, 0x4d5050);
+  for (let j = -80; j < 85; j += 10)
+    block(x + j, 0.11, z, 4, 0.015, 0.38, 0xe3dfca);
+  for (let s of [-1, 1]) {
+    block(x, 0.105, z + s * 10, 174, 0.01, 0.21, 0xd7ccaf);
+    for (let j = 0; j < 9; j++)
+      block(x + s * 79, 0.11, z - 8 + 2 * j, 9, 0.015, 0.9, 0xe3dfca);
+    block(x + 42 * s, 3, z + 21, 21, 6, 14, 0x797969);
+    block(x + 42 * s, 2.7, z + 13.9, 18, 5.4, 0.25, 0x383b3b);
+  }
+  block(x, 5, z + 18, 4, 10, 4, 0xaaa48f);
+  block(x, 10, z + 18, 7, 2.3, 6, 0x344851);
+  block(x, 11.3, z + 18, 7.7, 0.33, 6.7, 0xa6a897);
+  if (!dry) {
+    for (let j = 0; j < 7; j++)
+      block(0, j * 0.92, 95 + j * 0.52, 23, 0.97, 5.1 - j * 0.47, 0x868782);
+    for (let j = -10; j <= 10; j += 4) block(j, 3.5, 94, 1.2, 8, 5, 0x797772);
+    block(10, 0.1, -98, 12, 0.36, 36, 0x756654);
+    for (let j = 0; j < 8; j++)
+      block(
+        13,
+        1.45,
+        -111 + j * 3.2,
+        6,
+        2.6,
+        2.8,
+        pick([0x98422f, 0x4f5e5b, 0x354757]),
+      );
+    block(2, 0.38, -99, 3.1, 0.78, 11, 0x353831, 5);
+    block(2, 1.39, -101, 2.6, 1.72, 4, 0xcecbba);
+    block(2, 1.94, -99, 2, 0.44, 0.12, 0x213336);
+  }
+  flush();
+}
+function bustle() {
+  for (let a of patrols) {
+    let d = a.i % 2 ? -1 : 1;
+    if (a.rail)
+      a.t.position.set(
+        ((elapsed * 13 + edge) % (2 * edge)) - edge - a.i * 11.3,
+        0.14,
+        -200,
+      );
+    else {
+      let x = d * (((elapsed * 7 + a.i * 97 + edge) % (edge * 2)) - edge);
+      a.t.position.set(x, 0.04, 200 + 2 * d);
+      a.t.rotation.y = d < 0 ? PI : 0;
+    }
+    a.t.visible = length(a.t.position, focus) < 148;
+  }
+}
+function boxFinish(e) {
+  let [x, y] = boxStart;
+  boxStart = null;
+  $("rubber").hidden = true;
+  let list = living().filter((u) => {
+    let [a, b] = project(u.x, height(u) * 0.66 + ground(u.x, u.z), u.z);
+    return (
+      !u.aboard &&
+      (a - x) * (a - e.clientX) <= 0 &&
+      (b - y) * (b - e.clientY) <= 0
+    );
+  });
+  if (list.length) {
+    select(5);
+    solo = list;
+    tell(list.length + " birim seçildi");
+  }
+  mode = "";
+}
+$("box").onclick = () => chooseMode("box");
+$("orbit").onclick = () => {
+  cinema = !cinema;
+  $("tray").hidden = true;
+  follow = cinema;
+  $("orbit").classList.toggle("on", cinema);
+};
+$("locate").onclick = () => {
+  let [x, z] = [
+    [0, -200],
+    [-160, 200],
+    [9, -98],
+    [0, 96],
+    [0, 0],
+  ][$i("poi")];
+  follow = false;
+  focus.set(x, 0, z);
+  $("tray").hidden = true;
+};
+$("tow").onclick = () => {
+  let a = squad().find((u) => u.car);
+  if (!a) return tell("Araç seç");
+  if (a.tow) {
+    a.tow.towed = null;
+    a.tow = null;
+    tell("Bağlantı ayrıldı");
+  } else {
+    let b = living().find(
+      (u) => u !== a && u.car && !u.tow && !u.towed && length(u, a) < 14,
+    );
+    if (!b || a.towed) return tell("Yakında uygun araç yok");
+    a.tow = b;
+    b.towed = a;
+    b.path = [];
+    b.auto = false;
+    tell("Araç bağlandı");
+  }
+  $("tray").hidden = true;
+};
+function turnOnLights(u) {
+  if (!u.car || atmosphere !== 3) return;
+  let m = new T.SpotLight(0xffe9bf, 95, 22, 0.53, 0.6, 1.4);
+  m.position.set(0, 1.6, 3.2);
+  m.target.position.set(0, 0, 14);
+  let pivot = group(people);
+  pivot.add(m, m.target);
+  u.lamps = pivot;
+}
+function underFoot() {
+  let c = document.createElement("canvas");
+  c.width = c.height = 64;
+  let p = c.getContext("2d"),
+    g = p.createRadialGradient(32, 32, 1, 32, 32, 32);
+  g.addColorStop(0, "#0b0804bb");
+  g.addColorStop(0.5, "#0b080456");
+  g.addColorStop(1, "#0b080400");
+  p.fillStyle = g;
+  p.fillRect(0, 0, 64, 64);
+  let a = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1).rotateX(-PI / 2),
+    new T.MeshBasicMaterial({
+      map: mapTex(c),
+      transparent: true,
+      depthWrite: false,
+    }),
+    130,
+  );
+  a.frustumCulled = false;
+  a.count = 0;
+  scene.add(a);
+  return a;
+}
+const contact = underFoot();
+function shadowUnits() {
+  let j = 0;
+  for (let u of units) {
+    let ok =
+      !under &&
+      !u.aboard &&
+      !u.trip &&
+      length(u, focus) < 120 &&
+      seen(u) &&
+      u.root.visible;
+    if (u.lamps) {
+      u.lamps.visible = ok && !!u.hp;
+      u.lamps.position.copy(u.root.position);
+      u.lamps.rotation.y = u.body.rotation.y;
+    }
+    if (!ok || (u.heli && !u.landed)) continue;
+    obj.position.set(
+      u.x,
+      ground(u.x, u.z) + (u.garrison?.hp ? u.level * 2.65 + 0.27 : 0.036),
+      u.z,
+    );
+    obj.rotation.set(0, u.body.rotation.y, 0);
+    obj.scale.set(u.heavy ? 5.2 : 1.17, 1, u.heavy ? 8 : 1.32);
+    obj.updateMatrix();
+    contact.setMatrixAt(j++, obj.matrix);
+  }
+  contact.count = j;
+  contact.instanceMatrix.needsUpdate = true;
+}
+
+let chainWorker = null;
+$("chain").onclick = () => {
+  chainWorker = null;
+  chooseMode("chain");
+};

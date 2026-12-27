@@ -412,17 +412,137 @@
         font-size: 9.5px;
       }
     }
+
+    #phase {
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    #ready {
+      color: #15221c;
+      background: #b6ebc6;
+    }
+    #info {
+      left: 12px;
+      top: 80px;
+      line-height: 1.6;
+      font-size: 11px;
+      white-space: pre-line;
+    }
+    #log {
+      font: 11px/1.65 system-ui;
+      white-space: pre-wrap;
+    }
+    #screen,
+    #panel {
+      touch-action: pan-y;
+    }
+    #screen {
+      overflow-y: auto;
+      align-items: safe center;
+    }
+    #notice {
+      top: 18%;
+    }
+    #tray {
+      max-height: calc(100% - 80px);
+      background: #111c1df7;
+    }
+    @media (max-width: 900px) {
+      #phase {
+        top: 60px;
+        left: 6px;
+        transform: none;
+      }
+      #info {
+        top: 104px;
+        left: 6px;
+        font-size: 10px;
+        padding: 4px;
+      }
+      #notice {
+        top: 29%;
+      }
+      #phase button {
+        font-size: 11px;
+        padding: 6px;
+      }
+      #panel {
+        margin-block: auto;
+      }
+    }
+    @media (max-height: 510px) {
+      #info {
+        display: none;
+      }
+      #phase {
+        top: 48px;
+      }
+      #notice {
+        top: 23%;
+      }
+    }
+    @media (max-width: 480px) {
+      #extra button {
+        padding: 4px 5px;
+        font-size: 10px;
+      }
+      #extra {
+        gap: 3px;
+      }
+      #info {
+        max-width: 70vw;
+      }
+      #notice {
+        top: 32%;
+      }
+    }
+    @media (max-width: 365px) {
+      #tools {
+        top: 55px;
+      }
+      #phase {
+        top: 98px;
+      }
+      #info {
+        top: 142px;
+      }
+    }
+    @media (min-width: 1000px) and (min-height: 600px) {
+      #panel {
+        width: min(640px, 70vw);
+      }
+      #options {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      #panel h1 {
+        font-size: 72px;
+      }
+      #panel h1 br {
+        display: none;
+      }
+    }
   </style>
   <canvas id="view"></canvas
   ><canvas id="labels"></canvas>
   <div id="ui" hidden>
+    <div
+      id="rubber"
+      hidden
+      style="border: 1px solid #a3ffcc; background: #80fbc42a"
+    ></div>
     <div id="stats" class="panel">
       <small id="sector"></small>
       <div id="counts"></div>
     </div>
+    <div id="phase" class="line">
+      <button id="ready"></button><button id="home">Üs</button
+      ><button id="mid">Merkez</button>
+    </div>
+    <div id="info" class="panel"></div>
     <div class="line" id="tools">
       <button id="audioBtn">Ses ✓</button><button id="speed">1×</button
-      ><button id="build">+ Birlik</button><button id="pause">Ⅱ</button>
+      ><button id="build">Üs / Birlik</button><button id="pause">Ⅱ</button>
     </div>
     <canvas id="map" width="312" height="248"></canvas>
     <div id="cam">
@@ -432,8 +552,10 @@
     <div id="dock">
       <div id="status"></div>
       <div class="line" id="extra">
-        <button id="attack">Atış</button><button id="enter">Binaya gir</button
-        ><button id="board">Bin / İn</button><button id="layer">Yeraltı</button>
+        <button id="box">Seç</button><button id="attack">Atış</button
+        ><button id="enter">Binaya gir</button
+        ><button id="chain">Hat kaz</button><button id="board">Bin / İn</button
+        ><button id="layer">Yeraltı</button>
       </div>
       <div class="line" id="row"></div>
       <div id="actions" class="line">
@@ -455,19 +577,84 @@
         <option>Tank</option>
         <option>Yaralı asker</option>
         <option>Ambulans</option></select
-      ><button id="place">Haritaya yerleştir</button
-      ><button id="switch">Taraf değiştir</button
+      ><button id="place">Haritaya yerleştir</button>
+      <hr />
+      <select id="site">
+        <option>Karargâh</option>
+        <option>Kışla</option>
+        <option>Hastane</option>
+        <option>İkmal deposu</option>
+        <option>Atölye</option>
+        <option>Enerji</option>
+        <option>Heliport</option></select
+      ><button id="buildSite">Yapıyı yerleştir</button>
+      <button id="tow">Araç bağla / ayır</button
+      ><button id="orbit">Sinematik takip</button>
+      <select id="poi">
+        <option>Demiryolu</option>
+        <option>Havaalanı</option>
+        <option>İskele · Nehir</option>
+        <option>Baraj · Nehir</option>
+        <option>Köy</option></select
+      ><button id="locate">Konuma git</button
+      ><button id="returnBase">Üsse dön</button
+      ><button id="floor">Kat değiştir</button
+      ><button id="exitB">Binadan çık</button
+      ><button id="landing">İniş / Kalkış</button>
+      <button id="spectate">İki tarafı otomatik yönet</button
+      ><button id="record">Video kaydı</button>
+      <button id="export">Sahayı indir</button
+      ><button id="import">Saha yükle</button
+      ><input hidden type="file" id="file" accept=".json" />
+      <button id="switch">Taraf değiştir</button
       ><button id="truce">Ateşkes</button><button id="close">Kapat</button>
+      <pre id="log"></pre>
     </div>
     <div id="notice"></div>
   </div>
   <div id="screen">
     <div id="panel">
-      <small>◢◢　IRON SECTOR　 /　 V3.0</small>
+      <small>◢◢　IRON SECTOR　 /　 V4.0</small>
       <div id="setup">
         <h1>IRON <br /><i>SECTOR</i></h1>
         <h2>Serbest savaş</h2>
         <div id="options">
+          <label
+            >Harita<select id="size">
+              <option>1 × 1 km</option>
+              <option>2 × 2 km</option>
+              <option>4 × 4 km</option>
+              <option>8 × 8 km</option>
+            </select></label
+          ><label
+            >Hazırlık<select id="prepTime">
+              <option>Ben başlatırım</option>
+              <option>3 dakika</option>
+              <option>5 dakika</option>
+              <option>10 dakika</option>
+              <option>15 dakika</option>
+            </select></label
+          ><label
+            >Kaynaklar<select id="economy">
+              <option>Sınırsız</option>
+              <option>Üretim ve ikmal</option>
+            </select></label
+          ><label
+            >Görüş<select id="intel">
+              <option>Açık harita</option>
+              <option>Savaş sisi</option>
+            </select></label
+          ><label
+            >Yönetim<select id="control">
+              <option>Oyuncu</option>
+              <option>Yapay zekâ izleme</option>
+            </select></label
+          ><label
+            >Gün ışığı<select id="cycle">
+              <option>Sabit</option>
+              <option>Gün döngüsü</option>
+            </select></label
+          >
           <label
             >Bölge<select id="region">
               <option>Karanlıkdere</option>
@@ -528,8 +715,8 @@
           >
         </div>
         <p>
-          Bina hasarını denemek için Fizik denemesi düzenini seç. Atış düğmesine
-          basıp bir yapıya dokun.
+          Hazırlıkta ateş kapalı. Üssünü kur, birliklerini yerleştir ve Hazırım
+          ile başla. Mini haritaya dokunarak uzak bölgelere geç.
         </p>
       </div>
       <div id="help" hidden>
@@ -557,6 +744,7 @@
       </div>
       <div class="line">
         <button id="start" disabled>HAZIRLANIYOR…</button
+        ><button hidden id="restore">Otomatik kayıt</button
         ><button id="load" hidden>Kaydı aç</button>
       </div>
       <p id="error"></p>
