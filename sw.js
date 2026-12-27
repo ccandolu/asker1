@@ -1,25 +1,34 @@
-const name5 = "iron-sector-5-" + self.registration.scope;
+const name6 = "iron-sector-6-" + self.registration.scope;
 const assets = [
   "./",
-  "index.html",
-  "manifest.webmanifest",
-  "logo.svg",
-  "engine.js",
-  "game.js",
-  "relief.js",
+  ".nojekyll",
   "0.glb",
   "1.glb",
-  "atlas.png",
-  "trees.png",
-  "cover.png",
   "2.wav",
   "3.wav",
   "8.wav",
+  "atlas.png",
+  "barlow-condensed-latin-700-normal.woff2",
+  "barlow-condensed-latin-ext-700-normal.woff2",
+  "cover.png",
+  "design.css",
+  "engine.js",
+  "game.js",
+  "ibm-plex-mono-latin-500-normal.woff2",
+  "ibm-plex-mono-latin-ext-500-normal.woff2",
+  "index.html",
+  "inter-latin-500-normal.woff2",
+  "inter-latin-ext-500-normal.woff2",
+  "logo.svg",
+  "manifest.webmanifest",
+  "relief.js",
+  "six.js",
+  "trees.png",
 ];
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
-      .open(name5)
+      .open(name6)
       .then((c) => c.addAll(assets))
       .then(() => self.skipWaiting()),
   ),
@@ -33,7 +42,7 @@ self.addEventListener("fetch", (e) => {
     )
   )
     e.respondWith(
-      caches.open(name5).then(async (c) => {
+      caches.open(name6).then(async (c) => {
         try {
           let r = await fetch(e.request);
           if (r.ok) {

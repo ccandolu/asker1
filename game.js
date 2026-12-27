@@ -217,6 +217,8 @@ function initMap() {
   cold = region === 2 || $i("season") === 3;
   dry = region === 1;
   atmosphere = $i("weather");
+  cold ||= $i("biome") === 4;
+  dry ||= $i("biome") === 3;
   seed = worldCode + region * 415;
   sun.intensity = [2.25, 1.05, 1.35, 0.75][atmosphere];
   sun.color.set([0xffdeb1, 0xd2dfff, 0xfff3df, 0x94b8ff][atmosphere]);
@@ -224,7 +226,7 @@ function initMap() {
   scene.fog.color.set(atmosphere === 3 ? 0x18243a : 0xc5ced1);
   scene.fog.near = atmosphere === 0 ? 223 : 211;
   scene.fog.far = atmosphere === 0 ? 306 : 267;
-  let high = $i("quality") === 1;
+  let high = [1, 3].includes($i("quality"));
   renderer.shadowMap.enabled = true;
   sun.shadow.mapSize.setScalar($i("quality") === 2 ? 1024 : high ? 4096 : 2048);
   if (sun.shadow.map) {
@@ -413,14 +415,7 @@ function initMap() {
       );
     }
   }
-  for (let x = -base + 200; x < base; x += 200)
-    for (let z of [-200, 0, 200]) {
-      if (x === -200 && z === 200) continue;
-      if (!x && !z) continue;
-      for (let k of [-1, 1])
-        for (let m of [-1, 1])
-          building(x + k * 18, z + m * 14, 9, 7, r() < 0.5 ? 3.5 : 5.8);
-    }
+  settle6();
   flush();
   grove();
   for (let i = 0; i < 4000; i++) {
@@ -500,16 +495,23 @@ function relief(x, z) {
   return sculpt(x, z, natural(x, z));
 }
 function natural(x, z) {
-  let h =
-    clamp((Math.abs(wrap(z)) - 47) / 38, 0, 1) *
-    clamp((Math.abs(x) - 10) / 18, 0, 1);
+  const a = Math.abs(x),
+    d = Math.abs(z),
+    h = clamp((a - 11) / 27, 0, 1) * clamp((d - 39) / 64, 0, 1);
+  if (!h) return 0;
+  const f = Math.min(1, Math.abs(wrap(z)) / 50),
+    u =
+      Math.sin(x * 0.009 + worldCode) +
+      Math.cos(z * 0.012 - worldCode) +
+      0.53 * Math.sin(x * 0.026 + z * 0.019);
   return (
     h *
     h *
-    (6.2 +
-      Math.cos(x * 0.018 + worldCode) * 2 +
-      2 * Math.cos(x * 0.07 + z * 0.062) +
-      1.7 * Math.sin(z * 0.21 - x * 0.054))
+    (0.22 + 0.78 * f) *
+    hill6 *
+    (2 + u * u * 3 + 1.3 * Math.sin(z * 0.14 + x * 0.071)) *
+    clamp((d - 240) / 160 + 0.23, 0, 1) *
+    clamp((Math.abs(wrap(z)) - 30) / 36 + Math.max(0, (d - 260) / 80), 0, 1)
   );
 }
 function stream(force = false) {
@@ -548,9 +550,9 @@ function stream(force = false) {
         seed =
           (Math.imul(a + 5113, 73856093) ^
             Math.imul(b + 721, 19349663) ^
-            (i * 83492791)) >>>
+            (worldCode ^ (i * 83492791))) >>>
           0;
-        for (let j = 0; j < Math.floor(count / 25); j++) {
+        for (let j = 0; j < Math.floor((count * wood6) / 25); j++) {
           let xx = a + r() * 40 - 20,
             zz = b + r() * 40 - 20,
             h = 3 + r() * 8;
@@ -580,6 +582,7 @@ function stream(force = false) {
   }
   seed = saved;
   terrain.computeVertexNormals();
+  terrain.computeBoundingSphere();
   terrain.attributes.color.needsUpdate =
     p.needsUpdate =
     marks.tex.needsUpdate =
@@ -778,7 +781,10 @@ async function audioInit() {
     ctx = new AudioContext();
     await ctx.resume();
     master = ctx.createDynamicsCompressor();
-    master.connect(ctx.destination);
+    sound6 = ctx.createGain();
+    sound6.connect(ctx.destination);
+    sound6.gain.value = num6("volume6") / 100;
+    master.connect(sound6);
     await Promise.all(
       [2, 3, 8].map(async (n) => {
         clips[n] = await ctx.decodeAudioData(
@@ -1234,7 +1240,7 @@ function stepRig(u, dt) {
       p.z += vz * damp;
       p.y += vy * 0.986 - 9.81 / 3600;
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < [7, 5, 3][$i("phys6")]; i++) {
       for (let b of rig.bones) {
         let a = rig.p[b.i].p,
           z = rig.p[b.j].p,
@@ -1465,8 +1471,8 @@ function grove() {
       side: T.DoubleSide,
       color: 0xd2c8b8,
     });
-    let count = dry ? 48 : 165,
-      g = new T.InstancedMesh(new T.PlaneGeometry(1, 1), m, count * 3);
+    let count = Math.round((dry ? 48 : 165) * ($i("quality") === 3 ? 1.45 : 1)),
+      g = new T.InstancedMesh(new T.PlaneGeometry(1, 1), m, count * 6);
     g.castShadow = g.receiveShadow = true;
     forest.push({ g, i, count });
     world.add(g);
@@ -1527,7 +1533,16 @@ function building(x, z, w, d, h) {
   );
   for (let j = 1; j < 9; j++)
     cube(b.root, trim, 0, 0.235, (j / 10 - 0.5) * d, w - 0.45, 0.02, 0.038);
-  let table = cube(b.root, trim, -1.24, 0.59, 1.22, 1.39, 0.14, 0.76);
+  let table = (b.table = cube(
+    b.root,
+    trim,
+    -1.24,
+    0.59,
+    1.22,
+    1.39,
+    0.14,
+    0.76,
+  ));
   for (let f of [-1, 1])
     cube(b.root, stone, -1.24 + f * 0.58, 0.38, 1.22, 0.12, 0.52, 0.56);
   for (let j = 0; j < 3; j++)
@@ -1757,7 +1772,7 @@ function hurt(u, amount, from) {
   impact5(u, amount, from);
   u.hp = Math.max(0, u.hp - amount);
   u.hit = 0.28;
-  u.morale = Math.max(0, u.morale - amount * 0.68);
+  if (check6("stress6")) u.morale = Math.max(0, u.morale - amount * 0.68);
   if (!u.hp) {
     let d = length(u, from) || 1;
     down(u, (u.x - from.x) / d, (u.z - from.z) / d);
@@ -1802,6 +1817,7 @@ function cycleWorld(dt) {
     terrain.attributes.position.needsUpdate = true;
     terrain.attributes.color.needsUpdate = true;
     terrain.computeVertexNormals();
+    terrain.computeBoundingSphere();
     groundDirty = false;
   }
   for (let b of houses)
@@ -1837,6 +1853,7 @@ function infantry(u) {
     if (o.isBone) u.joints[o.name] = o;
   });
   model.scale.setScalar(0.956 + r() * 0.091);
+  dress6(u);
   model.rotation.y = u.body.rotation.y;
   u.body.visible = false;
   if (u.med) {
@@ -2320,7 +2337,7 @@ function clearLine(a, b) {
   return true;
 }
 function fire(u, v) {
-  if (prep || cease || u.landed || u.yielded) return;
+  if (prep || cease || u.landed || u.yielded || u.profile.engineOff) return;
   if ($i("economy") && u.ammo <= 0) return;
   if ($i("economy")) u.ammo--;
   u.xp++;
@@ -2371,7 +2388,7 @@ function fx(dt) {
           (u.tank ? 56 : u.heli ? 18 : u.car ? 22 : 13) *
           (covered(v) ? 0.38 : v.stop ? 0.77 : 1) *
           (v.heavy && !u.heavy ? 0.52 : 1) *
-          (v.garrison?.hp ? 0.54 : 1);
+          (v.garrison?.hp ? (v.garrison.barricade ? 0.4 : 0.54) : 1);
         hurt(v, dmg, u);
         if (u.tank) blast(pos.x, pos.z, 0.8, v);
       }
@@ -2534,8 +2551,14 @@ function tick(dt) {
     let enemy = u.team !== current,
       active = !enemy || $i("difficulty") !== 3;
     if (u.heli) {
+      if (u.profile.engineOff) {
+        u.landed = true;
+        u.path = [];
+      }
       u.blades.rotation.y +=
-        dt * (u.landed ? 3 : 37) * (0.3 + 0.007 * u.parts.Rotor);
+        dt *
+        (u.profile.engineOff ? 0 : u.landed ? 3 : 37) *
+        (0.3 + 0.007 * u.parts.Rotor);
       u.tail.rotation.x += dt * 46;
       if (u.path.length) u.landed = false;
       u.body.position.y += clamp(
@@ -2703,6 +2726,8 @@ function tick(dt) {
   }
 }
 function setup(save) {
+  apply6(save?.six);
+  atlasMode = false;
   if (save) opts.forEach((id, i) => ($(id).selectedIndex = save.options[i]));
   reset5(save);
   units = [];
@@ -2742,6 +2767,7 @@ function setup(save) {
   aiClock = autoClock = 0;
   observing = save ? save.observing : [1, 3].includes($i("control"));
   current = $i("side");
+  layout6(save);
   initMap();
   makeChart();
   groups4 = {};
@@ -2750,6 +2776,7 @@ function setup(save) {
   placeWorld();
   buildEnvironment();
   field5();
+  land6();
   windTime = 0;
   layer(false);
   let preset = $i("preset");
@@ -2758,13 +2785,17 @@ function setup(save) {
     for (let a of save.extras) facility(...a);
     for (let [i, hp] of (save.buildings || []).entries()) {
       let b = houses[i];
-      if (b) damage(b, 100 - hp, b.x, b.z, true);
+      if (b) {
+        damage(b, 100 - hp, b.x, b.z, true);
+        if (save.barriers6?.[i]) table6(b);
+      }
     }
     for (let h of save.holes || []) crater(...h);
     for (let t of save.tunnels || []) passage(t.x, t.z);
     current = save.current;
     elapsed = save.elapsed;
     saves = save.saves;
+    autoClock = elapsed;
     cease = save.cease;
     for (let t of save.trenches) dig(...t);
     for (let d of save.units) {
@@ -2823,6 +2854,7 @@ function setup(save) {
   select(preset === 4 ? 3 : preset === 3 ? 2 : 0);
   resize();
   filter();
+  selected6 = false;
   resume();
   tell(
     preset === 2
@@ -2836,6 +2868,10 @@ function setup(save) {
 }
 function snapshot() {
   return {
+    when: Date.now(),
+    six: config6(),
+    outage6,
+    barriers6: houses.map((b) => !!b.barricade),
     ...persist5(),
     view: focus.toArray(),
     span,
@@ -2920,7 +2956,7 @@ function resize() {
     if (state === "play") zoomTarget = span = Math.min(58, initial());
   }
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, [1.45, 2, 1][$i("quality")]),
+    Math.min(devicePixelRatio, [1.45, 2, 1, 2][$i("quality")]),
   );
   renderer.setSize(innerWidth, innerHeight, false);
   let d = Math.min(devicePixelRatio, 2);
@@ -2953,9 +2989,9 @@ let eye = 0,
   statsMode = 0,
   refresh5 = 0;
 const maxSpan = () => edge * 2.18 * Math.max(1, innerHeight / innerWidth),
-  mapView = () =>
-    span > Math.min(74, (126 * innerHeight) / innerWidth) && !eye && !under;
+  mapView = () => atlasMode;
 function setView(i) {
+  atlasMode = false;
   eye = 0;
   look = eyeTilt = 0;
   cinema = false;
@@ -3009,10 +3045,13 @@ function camera() {
   if (fp) focus.set(a.x, 0, a.z);
   cam.aspect = aspect;
   cam.fov = fp ? clamp(56 + Math.log(span / 8) * 22, 22, 100) : high ? 32 : 36;
-  cam.near = 0.045;
-  cam.far = high ? edge * 14 : 440;
+  if (inPhoto) cam.fov = num6("fov6");
+  cam.near = fp ? 0.045 : Math.max(0.045, span * 0.002);
+  cam.far = edge * 16 + 1500;
   let radius = (span * 0.5) / Math.tan((cam.fov * PI) / 360),
-    pitch = high ? PI / 2 - 0.0001 : tilt,
+    pitch = high
+      ? PI / 2 - 0.0001
+      : tilt + (1.44 - tilt) * clamp((span - 90) / 440, 0, 1),
     yaw = high ? 0 : angle;
   let at = focus.clone();
   at.y =
@@ -3047,13 +3086,13 @@ function camera() {
         ).multiplyScalar(radius),
       );
   }
-  if (shake > 0 && !high)
+  if (!check6("motion6") && shake > 0 && !high)
     cam.position.x += Math.sin(elapsed * 122) * shake * 0.34;
   cam.lookAt(at);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   scene.fog.near = (fp ? 0 : radius) + (storm ? 4 : 23);
-  scene.fog.far = scene.fog.near + (storm ? 45 : 59);
+  scene.fog.far = scene.fog.near + Math.max(storm ? 78 : 340, span * 2.1);
   const w = clamp(span * 1.36, 17, 106);
   Object.assign(sun.shadow.camera, { left: -w, right: w, top: w, bottom: -w });
   sun.shadow.camera.updateProjectionMatrix();
@@ -3075,13 +3114,15 @@ function unproject(x, y) {
   for (let j = 0; j < (mapView() || under ? 1 : 3); j++) {
     p.copy(o).addScaledVector(
       d,
-      clamp((o.y - h) / Math.max(0.002, -d.y), 0, mapView() ? edge * 12 : 140),
+      clamp((o.y - h) / Math.max(0.002, -d.y), 0, edge * 14),
     );
     h = ground(p.x, p.z);
   }
   return p;
 }
 function zoom(f, x = innerWidth / 2, y = innerHeight / 2) {
+  newStart = 0;
+  if (atlasMode) atlasMode = false;
   if (!eye && !follow && state === "play")
     anchorZoom = { x, y, p: unproject(x, y) };
   zoomTarget = clamp(zoomTarget * f, 1.35, eye ? 62 : maxSpan());
@@ -3201,19 +3242,32 @@ function ring(x, y) {
   a.style.left = clamp(x - 111, 0, innerWidth - 222) + "px";
   a.style.top = clamp(y - 111, 0, innerHeight - 222) + "px";
   a.replaceChildren();
-  [
-    "stop",
-    "enter",
-    "route5",
-    "rescue",
-    "dig",
-    "follow",
-    "auto",
-    "board",
-    "cmd",
-  ].forEach((id, i) => {
+  (squad()[0]?.heavy
+    ? [
+        "stop",
+        "engine6",
+        "route5",
+        "fix6",
+        "tow",
+        "follow",
+        "auto",
+        squad()[0].heli ? "landing" : "board",
+        "cmd",
+      ]
+    : [
+        "stop",
+        "enter",
+        "route5",
+        "rescue",
+        "dig",
+        "follow",
+        "auto",
+        "board",
+        "cmd",
+      ]
+  ).forEach((id, i) => {
     let b = document.createElement("button");
-    b.textContent = $(id).textContent;
+    b.textContent = id === "cmd" ? "Emirler" : $(id).textContent;
     b.style.left = 111 + (i === 8 ? 0 : 82 * Math.cos((i * PI) / 4)) + "px";
     b.style.top = 111 + (i === 8 ? 0 : 82 * Math.sin((i * PI) / 4)) + "px";
     b.onclick = () => {
@@ -3244,6 +3298,8 @@ $("zoom5").oninput = (e) => {
 };
 $("wide").onclick = () => {
   setView(0);
+  atlasMode = true;
+  span = maxSpan();
   zoomTarget = maxSpan();
   focus.set(0, 0, 0);
   $("drawer").hidden = true;
@@ -3331,7 +3387,15 @@ for (let [id, d] of [
       () => (heldZoom = 0);
 }
 function marker(x, y, t, c) {
-  pen.font = "bold 11px Arial";
+  if (
+    !mapView() &&
+    (y < 70 ||
+      y > innerHeight - (innerWidth < 680 ? 104 : 90) ||
+      x < 30 ||
+      x > innerWidth - 48)
+  )
+    return;
+  pen.font = "500 11px Inter";
   pen.textAlign = "center";
   let w = pen.measureText(t).width + 14;
   pen.fillStyle = "#0b110ee3";
@@ -3349,6 +3413,7 @@ function hud() {
     red = teamColor(1 - current);
   tags = [];
   pen.clearRect(0, 0, innerWidth, innerHeight);
+  if (inPhoto || demo) return;
   if (mapView()) chart();
   if (eye === 5) cockpit();
   if (reel) {
@@ -3394,6 +3459,7 @@ function hud() {
       u.heli ? u.body.position.y : ground(u.x, u.z),
       u.z,
     );
+    if (!check6("hud6") || (!selected6 && !solo && !u.wound)) continue;
     if (u.yielded) marker(x, y - 24, "Teslim", "#ffffff");
     if (u.wound) {
       if (u.team === current)
@@ -3465,7 +3531,15 @@ function hud() {
     let a = living(j).filter((u) => !u.aboard && !!u.trip === under);
     buttons[j].lastChild.textContent = a.length || "–";
     buttons[j].disabled = !a.length;
-    if (!a.length || j === 5 || span < 10 || mapView() || eye) continue;
+    if (
+      !check6("hud6") ||
+      !a.length ||
+      j === 5 ||
+      span < 10 ||
+      mapView() ||
+      eye
+    )
+      continue;
     let [x, y] = project(
       a.reduce((v, u) => v + u.x, 0) / a.length,
       j === 4 ? 10 : 3,
@@ -3557,6 +3631,7 @@ function chooseMode(m) {
   anchor = null;
 }
 function select(i) {
+  selected6 = true;
   solo = null;
   selected = i;
   mode = "";
@@ -3587,12 +3662,19 @@ function filter() {
 function resume() {
   state = "play";
   $("screen").style.display = "none";
-  $("ui").hidden = false;
+  if (!demo) {
+    front.hidden = true;
+    style6();
+    shown6 = "game";
+  }
+  $("ui").hidden = demo;
   $("tray").hidden = true;
   last = performance.now();
   if (sound) ctx?.resume();
 }
 function pause() {
+  if (demo) return;
+  if (inPhoto) return closePhoto6();
   if (state === "pause") {
     resume();
     return;
@@ -3621,6 +3703,7 @@ function pause() {
   keys = {};
   points.clear();
   ctx?.suspend();
+  pause6();
 }
 $("start").onclick = () => {
   audioInit();
@@ -3765,6 +3848,7 @@ $("layer").onclick = () => {
 };
 function tap(v, x, y, button) {
   if (mapView() && !mode && button === 0) {
+    atlasMode = false;
     angle = 0.69;
     anchorZoom = null;
     focus.set(v.x, 0, v.z);
@@ -3962,7 +4046,7 @@ overlay.onwheel = (e) => {
   zoom(Math.exp(e.deltaY * 0.0015), e.clientX, e.clientY);
 };
 overlay.onpointerdown = (e) => {
-  if (state !== "play") return;
+  if (state !== "play" || demo) return;
   if (reel) {
     reel = null;
     return;
@@ -3977,12 +4061,19 @@ overlay.onpointerdown = (e) => {
     return;
   }
   points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (points.size > 1) clearTimeout(tapDelay6);
+  if (points.size === 3) {
+    $("ui").hidden = !$("ui").hidden;
+    clearTimeout(press);
+    dragged = true;
+    return;
+  }
   dragged = points.size > 1;
   dragView = e.button === 2 || e.altKey || !!eye;
   clearTimeout(press);
   if (!dragged && mode === "route5")
     routePoints = [unproject(e.clientX, e.clientY)];
-  if (!dragged && !mode && !dragView)
+  if (!inPhoto && !dragged && !mode && !dragView)
     press = setTimeout(() => {
       dragged = true;
       ring(e.clientX, e.clientY);
@@ -4002,8 +4093,15 @@ overlay.onpointermove = (e) => {
   }
   let t = points.get(e.pointerId);
   if (!t) return;
+  if (points.size > 2) return;
   if (points.size === 2) {
     let d = gap();
+    let other = [...points.values()].find((k) => k !== t),
+      da =
+        Math.atan2(e.clientY - other.y, e.clientX - other.x) -
+        Math.atan2(t.y - other.y, t.x - other.x);
+    angle -= Math.atan2(Math.sin(da), Math.cos(da));
+    tilt = clamp(tilt + (e.clientY - t.y) * 0.002, 0.08, 1.54);
     t.x = e.clientX;
     t.y = e.clientY;
     let a = [...points.values()];
@@ -4051,10 +4149,33 @@ overlay.onpointerup = (e) => {
     $("ui").hidden = false;
     return;
   }
-  tap(unproject(e.clientX, e.clientY), e.clientX, e.clientY, e.button);
+  if (inPhoto) return;
+  if (!mode && e.pointerType === "touch") {
+    if (
+      lastTouch6 &&
+      performance.now() - lastTouch6.t < 280 &&
+      Math.hypot(e.clientX - lastTouch6.x, e.clientY - lastTouch6.y) < 28
+    ) {
+      clearTimeout(tapDelay6);
+      zoom(0.45, e.clientX, e.clientY);
+      lastTouch6 = null;
+      return;
+    }
+    lastTouch6 = { x: e.clientX, y: e.clientY, t: performance.now() };
+  }
+  let spot = unproject(e.clientX, e.clientY);
+  if (e.pointerType === "touch" && !mode && !mapView()) {
+    clearTimeout(tapDelay6);
+    tapDelay6 = setTimeout(() => {
+      if (state === "play" && !demo && !inPhoto)
+        tap(spot, e.clientX, e.clientY, e.button);
+    }, 285);
+  } else tap(spot, e.clientX, e.clientY, e.button);
 };
 window.onkeydown = (e) => {
-  if (e.target.matches("input,select")) return;
+  if (demo) return;
+  if (inPhoto && e.code === "Escape") return closePhoto6();
+  if (e.target.matches("input,select") && e.code !== "Escape") return;
   if (e.code === "KeyF") {
     setView(0);
     return;
@@ -4118,11 +4239,17 @@ function frame(t) {
     aimSpot.value.copy(focus);
     zoomLevel.value = span;
     if (cinema) angle += dt * 0.18;
+    viewSix(dt);
     camera();
-    if (!mapView()) stream();
+    skyFrame6(dt);
+    if (!mapView() && span < 220) stream();
+    landMesh.visible = span < 220;
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(V(-83, 71, -40));
-    for (let b of houses) b.root.visible = length(b, focus) < 145;
+    for (let b of houses)
+      b.root.visible =
+        (span < 152 && length(b, focus) < 105) ||
+        houses.indexOf(b) >= proxies6.count;
     for (let u of units) {
       if (length(u, focus) > 150 || !seen(u)) {
         u.root.visible = false;
@@ -4133,8 +4260,10 @@ function frame(t) {
     bustle();
     shadowUnits();
     draw5(dt);
+    renderSix(dt);
     updateModels();
     if (!mapView() && !reel) renderer.render(scene, cam);
+    if (shutter6) capture6();
     capture5();
     hud();
   }
@@ -4155,15 +4284,19 @@ atlas.onload = async () => {
     $("error").textContent =
       "Model veya fizik motoru yüklenemedi. Dosyaları HTTP ile açın.";
     console.error(e);
+    if ($("stage6")) $("stage6").textContent = $("error").textContent;
     return;
   }
+  while (typeof start6 !== "function")
+    await new Promise((ok) => setTimeout(ok, 25));
   for (let i = 0; i < 4; i++) surfaces.push(mapTex(tile(i)));
   $("start").textContent = "SAHAYI AÇ　→";
   $("start").disabled = false;
   try {
     $("load").hidden = !localStorage.getItem(slotKey());
-    $("restore").hidden = !localStorage.getItem("iron5auto");
+    $("restore").hidden = !localStorage.getItem("iron6auto");
   } catch {}
+  start6();
 };
 atlas.onerror = () => ($("error").textContent = "atlas.png yüklenemedi");
 atlas.src = "atlas.png";
@@ -4361,7 +4494,12 @@ function manage(dt) {
   if (prep && remaining >= 0 && (remaining -= dt) <= 0) commence();
   if ($i("cycle")) {
     let daylight =
-      0.5 + 0.5 * Math.cos(elapsed / 115 + (atmosphere === 3 ? PI : 0));
+      0.5 -
+      0.5 *
+        Math.cos(
+          (dateSix().getHours() * PI) / 12 +
+            (dateSix().getMinutes() * PI) / 720,
+        );
     sun.intensity = 0.24 + daylight * 2;
     scene.children[0].intensity = 0.36 + daylight;
   }
@@ -4382,10 +4520,10 @@ function manage(dt) {
       tell("Birlik hazır");
     }
   queue = queue.filter((q) => q.time > 0);
-  if (elapsed > autoClock + 60) {
+  if (!demo && elapsed > autoClock + 60) {
     autoClock = elapsed;
     try {
-      localStorage.setItem("iron5auto", JSON.stringify(snapshot()));
+      localStorage.setItem("iron6auto", JSON.stringify(snapshot()));
     } catch {}
   }
   if (elapsed - aiClock < 1) return;
@@ -4680,7 +4818,15 @@ function extraHud() {
       : "") +
     (queue.length ? "\nÜretim  " + Math.ceil(queue[0].time) + " sn" : "");
   if (!$("tray").hidden) $("log").textContent = journal.join("\n");
-  if (!under && !eye && !mapView() && span > 20)
+  if (
+    !under &&
+    !eye &&
+    !mapView() &&
+    span > 20 &&
+    span < 145 &&
+    check6("hud6") &&
+    (innerWidth > 680 || !$("tray").hidden)
+  )
     for (let b of sites)
       if (b.hp && length(b, focus) < 70 && (b.team === current || !$i("intel")))
         marker(
@@ -4742,7 +4888,7 @@ function download(blob, name) {
 $("export").onclick = () =>
   download(
     new Blob([JSON.stringify(snapshot())], { type: "application/json" }),
-    "Iron-Sector-V5.json",
+    "Iron-Sector-V6.json",
   );
 $("import").onclick = () => $("file").click();
 $("file").onchange = async (e) => {
@@ -4755,7 +4901,7 @@ $("file").onchange = async (e) => {
       d.options.length !== opts.length
     )
       throw Error();
-    setup(d);
+    launch6(d);
     $("tray").hidden = true;
   } catch {
     tell("Geçersiz saha kaydı");
@@ -4792,7 +4938,7 @@ $("record").onclick = () => {
 
 $("restore").onclick = () => {
   audioInit();
-  setup(JSON.parse(localStorage.getItem("iron5auto")));
+  setup(JSON.parse(localStorage.getItem("iron6auto")));
 };
 let boxStart = null,
   groups4 = {},
@@ -5044,7 +5190,7 @@ let edits = [],
   lightPoles = [],
   wind = { value: 0 },
   tape = [],
-  slotKey = () => "IS5slot" + $i("slot5"),
+  slotKey = () => "IS6slot" + $i("slot5"),
   teamName = (i) => $("name" + i).value.slice(0, 20) || "Takım " + (i + 1),
   teamColor = (i) => $("color" + i).value;
 const metaIds = [
@@ -5193,6 +5339,7 @@ function impact5(u, a, from) {
       ? pick(Object.keys(u.parts))
       : pick(["Omuz", "Bacak", "Kol", "Gövde"]);
   p.last = k;
+  injury6(u, a, k);
   p.events.unshift(clock(elapsed) + " · " + k + " " + Math.ceil(a));
   p.events.length = Math.min(p.events.length, 7);
   if (u.heavy) {
@@ -5212,6 +5359,9 @@ function pace(u, dt, d, x, z) {
     a = u.body.rotation.y,
     delta = Math.atan2(Math.sin(desired - a), Math.cos(desired - a));
   let top = u.v * (u.prone ? 0.28 : u.profile.limp > elapsed ? 0.65 : 1);
+  if (u.profile.engineOff) return (u.speed5 = 0);
+  if (check6("loss6") && u.profile.loss)
+    top *= u.profile.loss === "Bacak" ? 0.46 : 0.87;
   if (u.heavy) {
     let turn = dt * (u.tank ? 1.35 : u.heli ? 2 : 1.83);
     u.body.rotation.y += clamp(delta, -turn, turn);
@@ -5583,6 +5733,7 @@ function sim5(dt) {
   }
   if (clock5 > elapsed) return;
   clock5 = elapsed + 0.5;
+  simSix();
   if (
     $i("climate") &&
     Math.floor(elapsed / 95) !== Math.floor((elapsed - 0.51) / 95) &&
@@ -5690,6 +5841,8 @@ function hud5() {
       "Tecrübe " + u.xp + "   ·   Kurtarma " + p.help,
       "Moral " + ~~u.morale + "   ·   Yorgunluk " + ~~u.fatigue,
       "Yara sayısı " + p.wounds + " · " + p.last,
+      ...(p.friend ? ["Yakın arkadaş · " + p.friend] : []),
+      ...(p.loss ? ["Kayıp · " + p.loss] : []),
       u.path.length ? "İlerliyor" : p.activity || "Hazır",
       ...(u.parts
         ? Object.entries(u.parts).map(([k, v]) => k + "   %" + ~~v)
@@ -5786,14 +5939,16 @@ function capture5() {
   );
 }
 function makeChart() {
+  chartBitmap?.close();
   chartBitmap = null;
+  if (demo) return;
   if (!window.Worker) return;
   let w = new Worker("./relief.js");
   w.onmessage = (e) => {
     chartBitmap = e.data;
     w.terminate();
   };
-  w.postMessage([edge, worldCode, cold, dry]);
+  w.postMessage([edge, worldCode, cold, dry, hill6]);
 }
 function echo5(f) {
   let d = ctx.createDelay(),
@@ -5981,7 +6136,7 @@ function buildEnvironment() {
       }
     }
   }
-  for (let j = 0; j < 18; j++) {
+  for (let j = 0; j < [18, 0, 7, 36][$i("density6")]; j++) {
     let b = group(dyn),
       c = pick([0x78573b, 0x4b5a66, 0xc49d77, 0x853e38]);
     part(b, 0, 1.17, 0, 0.46, 0.67, 0.31, c, 5);
@@ -6066,6 +6221,7 @@ function draw5(dt) {
   for (let { i, lamp } of lightPoles)
     lamp.intensity =
       night &&
+      elapsed >= outage6 &&
       sites.some((b) => b.team === i && b.type === 5 && b.hp) &&
       length(lamp.position, focus) < 60
         ? 55
@@ -6096,6 +6252,7 @@ function draw5(dt) {
 }
 function uniform(mat) {
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.fabric6 = fabric6;
     sh.vertexShader =
       "varying vec3 clothPos;\n" +
       sh.vertexShader.replace(
@@ -6103,7 +6260,7 @@ function uniform(mat) {
         "#include <begin_vertex>\n clothPos=position;",
       );
     sh.fragmentShader =
-      "varying vec3 clothPos;\n" +
+      "uniform vec3 fabric6;varying vec3 clothPos;\n" +
       sh.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -6111,7 +6268,7 @@ function uniform(mat) {
  float a=sin(cp.x*82.+cp.y*32.+sin(cp.z*96.))*sin(cp.z*57.+cp.y*62.)+.36*sin(cp.y*156.+cp.x*69.)+.29*cos(cp.z*243.-cp.x*307.);
  float g=fract(sin(dot(cp,vec3(131.,413.,53.)))*3424.);
  if(diffuseColor.g>.065&&diffuseColor.b<.132)diffuseColor.rgb*=a<-.42?vec3(.43,.42,.36):a>.65?vec3(1.46,1.31,1.16):vec3(1.);
- diffuseColor.rgb*=.85+.23*g;`,
+ if(diffuseColor.g>.045&&diffuseColor.b<.17)diffuseColor.rgb*=fabric6;diffuseColor.rgb*=.85+.23*g;`,
       );
   };
 }
@@ -6379,9 +6536,9 @@ function cockpit() {
   p.restore();
 }
 function savePersistent() {
-  if (state !== "menu" && $i("control") === 5)
+  if (!demo && state !== "menu")
     try {
-      localStorage.setItem("iron5auto", JSON.stringify(snapshot()));
+      localStorage.setItem("iron6auto", JSON.stringify(snapshot()));
     } catch {}
 }
 window.addEventListener("pagehide", savePersistent);
