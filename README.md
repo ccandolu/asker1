@@ -1,51 +1,44 @@
-# IRON SECTOR V4 • Serbest savaş
-
-Türkçe tek oyunculu gerçek zamanlı strateji prototipi. Herhangi bir görev, zaman sınırı veya otomatik bitiş yok. Harita boş kalsa bile iki tarafa birlik ekleyebilirsiniz.
+# IRON SECTOR V5 — Open Warfare
 
 ## GitHub Pages
 
-1. ZIP dosyasını bilgisayarınızda açın. Arşivin içindeki tüm dosyaları aynı klasör düzeyinde GitHub deponuza yükleyin. index.html yayın dizininin kökünde olmalı. 0.glb ve 1.glb dâhil bütün oyun dosyalarını koruyun.
-2. Settings → Pages → Deploy from a branch → main → / (root) → Save. Yayın tamamlandığında Pages adresini açın. Eski sürüm görünürse sayfayı önbelleği atlayarak yenileyin.
-3. Yerel deneme için bu klasörde python3 -m http.server 8000 çalıştırıp tarayıcıda http://localhost:8000 adresini açabilirsiniz. Dosyaya çift tıklamak tarayıcının GLB ve ses dosyalarını engellemesine yol açabilir.
+ZIP içeriğini açın. index.html, engine.js, modeller, sesler ve diğer dosyalar aynı seviyede olmalı. Depo ayarlarından Pages → Deploy from a branch → main → / (root) seçin. Proje alt dizininde de çalışır. Yerelde python3 -m http.server 8000 ile deneyebilirsiniz. WebGL ve WebAssembly gerekir. İlk yüklemede tüm verilerin inmesini bekleyin. Destekleyen tarayıcılarda çevrimdışı önbellek ve ana ekrana ekleme vardır.
 
-Sunucu uygulaması, API anahtarı ve kurulum gerekmez. WebGL ile WebAssembly destekli güncel tarayıcı gerekir. Tüm bağımlılıklar yereldir. Telefon için yatay ekran ve Performans ayarını kullanın.
+## İlk oyun
 
-## Hazırlık ve üs
+Karma kuvvet ile başlayın. Hazırlık varsayılan olarak süresizdir. İki taraf da hazırlıkta ateş edemez. Birlik seçip boş zemine dokunun. Hazırım ile savaşa izin verin. Tümü ve Emirler → Otonom ile kendi tarafınızı da serbest bırakın. İlerleyiş büyük haritalarda uzun sürer. Üstteki hız düğmesi 30 katına kadar çıkar. Saha aktif düğmesi ateşkes verir. Görev ve zorunlu bitiş yoktur.
 
-Karma kuvvet ile iki üs birbirinden uzakta başlar. Her tarafta 12 piyade, bir sıhhiyeci, bir zırhlı, bir tank, bir ambulans ve bir helikopter vardır. Harita kenarı 1, 2, 4 veya 8 km olabilir. Başlangıçta her iki tarafta ateş kilitlidir. Rakip birlikler kendi bölgesinde hareket eder ve kazı yapar. Varsayılan süre sınırsızdır. Hazırım ile çatışma izni verin veya 3, 5, 10, 15 dakika seçin. Hız çarpanı hazırlık saatine de uygulanır. Saha aktif düğmesi ateşkesi açıp kapatır. Kendi birimlerinize emir verebilir veya Tümü ve Otonom ile kendi başlarına ilerlemelerini sağlayabilirsiniz.
+## Kamera
 
-Mini haritaya dokunarak uzak noktaya gidin. Üs ve Merkez kamerayı taşır. Üs / Birlik menüsündeki konum listesinden tren, pist ve nehirli bölgelerde iskele ile baraja gidebilirsiniz. Bu yapılar ve sivil araçlar çevre ayrıntılarıdır. Alanın tamamı aynı anda çizilmez. Orman ve yüzey ayrıntıları kamera çevresinde oluşturulur. Geniş haritaların dış bölgelerinde yerleşimler seyrektir.
+- Tekerlek, iki parmak, basılı tutulan + / − veya Kamera panelindeki kaydırıcı yakınlığı değiştirir. Eğim ayarı ve sağ tuşla sürükleme bakış açısını değiştirir. Q ve E döndürür. Sürükleme ya da WASD kamerayı taşır.
+- M veya Kamera → Tüm harita, uzak görünümü açar. Burada boş bir yere dokununca o noktaya yakınlaşırsınız. Mini harita kamera konumunu değiştirir. F serbest kameraya döner. Asker gözünde ve kokpitte sürükleyerek bakın.
+- Kamera rotası için farklı açılarda en az iki kez Kare ekle düğmesini kullanın. Rotayı oynat ile izleyin. H arayüzü gizler. Dokunma ile geri açın. Boşluk veya Esc duraklatır.
 
-Sınırsız modda iki tarafa doğrudan birim yerleştirebilirsiniz. Üretim ve ikmal seçeneğinde her yapı 250 kredi ve 120 malzeme harcar. Düz bir arazi seçin. Birlik üretirken ilgili tesise 60 metre yakın bir konuma dokunun. Kışla piyade, hastane sıhhiye ve ambulans, atölye tank ve zırhlı, heliport helikopter üretir. Birimler süre sonunda belirir. Karargâh kredi sağlar. Enerji tesisi üretim gelirini destekler. İkmal deposu yakınındaki birimler mühimmat ve yakıt alır. Atölye yakınındaki araçlar ve hastane yakınındaki piyadeler iyileşir.
+## V5 kapsamı ve sınırlar
 
-## Saha komutları
+1. Hazırlık ve kurulum. 1, 2, 4, 8 km kare sahalar, iki taraf, ad, renk, arma, üç konuşlanma bölgesi ve birim sayıları. Taraf başına ilk 55 birim alınır. Toplam 110 kayıt sınırına kayıplar da dahildir.
+2. Grafikler. Özgün iskeletli GLB askerler, kamuflaj, kask, telsiz, çanta, ekipman, gölgeler ve çevre dokuları. Görseller stilize 3B düzeyindedir.
+3. Personel. Yürüme, çömelme, sürünme, moral, yorgunluk, teslim, yaralanma ve eklem kısıtlı düşme. Kan kapatılabilir.
+4. Araçlar. Tank, zırhlı, kamyon, pickup, ambulans, helikopter, çekici ve iş makinesi. Üs / Birlik menüsüyle eklenir. Hareket, dönme, eğim ve süspansiyon yaklaşık modellerdir. Asker binişleri kısa durum geçişleridir.
+5. Harita. Üç bölge, dağlar, köyler, tarla, nehir, tren, pist, dükkânlar ve nehirli haritalarda baraj ile iskele. Dış bölgelerde yapılar seyrektir. Sahil ve büyük şehir için ayrı haritalar bulunmaz.
+6. Yapılar. Emirler → Binaya gir ile bir seferde altı piyade. Kat ve çıkış emirleri Üs / Birlik menüsündedir. Hasar bölgeseldir. Bina statiği, oda oda dolaşım, cam ve kat yıkımı basitleştirilmiştir.
+7. İnşa. Siper kaz ile iki nokta, Hat kaz ile art arda 2–22 m aralıklı noktalar seçin. İsyancılar iki girişli tünel kurabilir. Karargâh, kışla, hastane, ikmal, atölye, enerji ve heliport kurulabilir. Ekonomide üretim ilgili tesisin 60 m çevresinde yapılır.
+8. Yapay zekâ. Üç davranış profili, görüş, mesafe, moral, otomatik yardım ve engel çevresinde rota hesabı. Sıkışık oluşumlarda veya düzenlenmiş arazide yeniden emir gerekebilir.
+9. Ses. Özgün silah, patlama ve helikopter kayıtlarıyla sentezlenen adım, rüzgâr, yağış ve motor sesi. Türkçe anonslar cihazın desteklediği seslere bağlıdır.
+10. Komuta. Uzun basarak dairesel menüyü açın. Emirler → Seç veya Shift ile alan seçin. Ctrl ve 1–5 grubunuzu saklar. Shift ve aynı numara grubu çağırır. Rota ile parmağınızı kaldırmadan yol çizin.
+11. Kamera. Serbest, drone, asker, araç, sinematik ve kokpit görünümü. Kokpit göstergeli sürücü bakışıdır. Tam araç içi modeli bulunmaz. Gece ve termal görüntü filtreleri duraklatma menüsündedir.
+12. Süreklilik. Üç yerel yuva ve ayrı otomatik kayıt. Başlangıçta yuva seçin. Duraklat → Kaydet. Üs / Birlik → Sahayı indir ile JSON yedeği alın. Yalnızca kendi V5 kayıtlarınızı açın. Uçuş hâlindeki mermiler, hareketli parçalar, tüm izler ve animasyon anları korunmaz. Kapalıyken oyun süresi geçmez.
+13. Birim dosyası. Birim adına dokunarak yaş, rütbe, tecrübe, beceri, durum ve son hasarları görün. Fotoğraf, madalya ve ayrıntılı biyografi yoktur.
+14. Sağlık. Yakın yaralıya İple çek emri verin. Öncesinde Tahliye tercihini etkinleştirirseniz taşıma ve hastanede tedavi uygulanır. Ambulans da yakın yaralıya yardım eder. Hastane başına altı yatak. Ayrı ameliyat ve iki kişilik sedye koreografisi yoktur.
+15. Doğa. Mevsim ve yağış, gün döngüsü, bitki hareketi, kar tonu ve su seviyesinde değişim. Heyelan ve gerçek sel akışı modellenmez.
+16. Hasar. Motor, aktarma, lastik, palet veya rotor gibi parça durumları takip edilir. Atölye yakınında bakım yapılır. Her parçanın bağımsız katı cisim simülasyonu yoktur.
+17. Üs. Tesisler, enerjiye bağlı aydınlatma, ikmal, üretim ve hazırlık davranışları. Dinlenme, konuşma gibi bazı etkinlikler durum olarak gösterilir.
+18. Sivil yaşam. Yayalar, sivil trafik, otobüs, acil servis araçları, sinyaller ve dükkânlar görsel çevre öğeleridir. Tam nüfus ve trafik simülasyonu yoktur.
+19. Editör. Dünya menüsünde aracı seçip Haritada uygula düğmesine basın. Yol ve nehir için ardışık noktalar seçin. Bina, mahalle, fabrika, orman, köprü, göl ve yükseklik araçları vardır. Düzenleme bittiğinde Dünya menüsünden çıkın. Dünya kodu araziyi çeşitlendirir. Her oyunda farklı yol ağı üretilmez.
+20. Çevre. Rapier enkaz, arazi deformasyonu, krater, duman, ateş, geçişi kapanan köprü, iz ve toz efektleri. Bazı çevre dekorları çarpışmasızdır. Yapay su ve köprülerin geçişi sınırlıdır.
+21. Yönetmen. Olay takibi, dondurma, yavaş çekim ve son 30 oyun saniyesinin harita üzerinde hareket tekrarı. Video kaydı tarayıcının MediaRecorder desteğiyle sessizdir. Aynı düğmeyle bitirin. 9∶16 seçeneği dikey kırpma yapar.
+22. Raporlar. Dünya → Saha raporu üzerinden personel, araç, ekonomi, hasar ve tedavi özetleri.
+23. Serbest dünya, izleyici, komutan, yönetmen, inşa ve kalıcı dünya ortak simülasyonu farklı kontrol ayarlarıyla kullanır. İnşa modunda çatışma kilitlidir.
+24. Performans. Three.js, Rapier WASM, harita çiziminde Web Worker, kamera çevresinde arazi güncellemesi, uyarlanan çözünürlük ve 30/60 FPS hedefleri. Hız cihaza bağlıdır. Telefonda Performans ve yatay ekran önerilir.
 
-- Bir birime dokunarak onu seçin. Seç düğmesiyle veya Shift basılıyken sürükleyerek bir alan seçin. Ctrl ve 1–5 ile özel grup kaydedin. Shift ve aynı rakamla çağırın. Bu gruplar sadece açık oturumda saklanır.
-- Hat kaz ile art arda noktalar seçerek kesintisiz bir kazı emri oluşturun. Bitirmek için aynı düğmeye tekrar dokunun. Kat değiştir iki katlı bir binada üst veya alt kata geçer. Üs / Birlik menüsünde çıkış, üsse dönme, araç bağlama ve helikopter iniş komutları bulunur.
-- Araç bağla için birbirinden en çok 14 metre uzakta iki kara aracı gerekir. Öndeki aracı tek seçin. Bağlantıyı aynı komutla çözün. İniş yapan helikopter hareket emriyle kalkar.
-- Savaş sisi rakip birim görünürlüğünü sınırlar. Gün döngüsü ışığı değiştirir. İzleme seçeneği her iki tarafın yapay zekâsını açar. Sinematik takip seçilen birimin çevresinde döner. Video kaydı destekleyen tarayıcılarda sadece 3B görüntüyü kaydeder. Aynı düğmeye tekrar basarak indirin.
-
-## Deneme alanı
-
-- Başlangıç düzeninden **Fizik denemesi** ve bölgeden Karanlıkdere seçin. Hasarlı evi, iki siper bölümünü, tankı ve yaralıyı görün. Sıhhiyeci müdahale eder. Önce Hazırım düğmesine basın. ZIRH seçiliyken Atış düğmesine ve evin üzerine dokunun. Yeniden dolumdan sonra tekrar deneyin. Atış modundan aynı düğmeyle çıkın.
-- Ayakta bir ev için piyade seçip Binaya gir komutundan sonra eve dokunun. Ekip kapıya yürür ve iç pozisyonlara geçer. Yakınlaştırınca veya bina tutulduğunda çatı gizlenir. Araziye hareket emri vererek çıkın.
-- Araca yakın piyadeler için Bin / İn ile altı kişiye kadar personel bindirin. ZIRH grubunu hareket ettirin. Tekrar Bin / İn ile indirin. Komut ilk uygun zırhlı personel taşıyıcıya uygulanır.
-- Siper kaz ile açık arazide iki nokta seçin. Siper ilerledikçe zemin alçalır. Yeni parçaları öncekinin ucundan başlatabilirsiniz. Siper koruma sağlar. İki nokta arası 2–22 oyun birimi olmalı.
-- İple çek için yakındaki bir piyade grubunu seçip artı işaretli yaralıya dokunun. Sıhhiyeci ve ambulans yakın yaralılara otomatik yardım eder. Savaşta yaralanan piyadelerin 24 oyun saniyesi vardır. Editörün örnek yaralılarında süre işlemez. Kan izleri kurulumda kapatılabilir.
-- İsyancıları seçin ve Tünel ile iki ayrı açık noktaya dokunun. İlk girişin yakınına piyade getirip Geç komutunu verin. Yeraltı düğmesi geçişi takip edebileceğiniz katmanı açar. Yüzeye dön ile komut vermeye devam edin. Kontrgerilla tarafında Keşif, gizlenmiş birimleri 9 saniye için görünür kılar.
-
-## Kontroller ve kayıt
-
-Alttaki düğmeler grup seçer. Seçili gruba tekrar basarak kamerayı taşıyın. Araziye dokunmak hareket emri verir. Piyadeler menzillerindeki hedeflere otomatik ateş eder. Otonom seçili grubu bağımsız harekete geçirir. Dur veya Gizlen ile durdurun. Üs / Birlik menüsünde piyade, sıhhiye, zırhlı, helikopter, tank, örnek yaralı ve ambulans seçenekleri var. Taraf değiştir, Ateşkes ve haritaya ekleme de burada. Birimler, yaralılar ve enkazlar birlikte en çok 110 kayıt tutar.
-
-Sürükle veya WASD ile kamerayı taşıyın. Tekerlek, iki parmak veya +/− ile yakınlaşın. Q/E döndürür. 1–5 grup seçer. H arayüzü açıp kapatır. Boşluk veya Esc duraklatır. Hız düğmesi 1×, 2×, 5×, 15×, 30×, 0,25×, 0,5× arasında geçiş yapar.
-
-Duraklat → Kaydet bir saha kaydını aynı tarayıcıda saklar. Kuruluma dönmeden önce kaydedin. Kaydı aç ile devam edin. V4 kayıtları önceki sürümlerden ayrıdır. Her 60 oyun saniyesinde ayrı bir otomatik kayıt alınır. Üs / Birlik içinden kendi saha kaydınızı JSON biçiminde dışarı aktarabilir ve yükleyebilirsiniz. Yalnızca kendi güvenilir V4 kayıtlarınızı açın. Birlik durumları, bina dayanıklılığı, kraterler, tüneller ve siperler kayıtlıdır. Uçuş halindeki mermiler, parçacıklar, iz dokusu, hareketli enkazların konumu ve devam eden kurtarma emri birebir korunmaz.
-
-## Sınırlar ve lisans
-
-- Askerler özgün, iskeletli GLB modelleridir. Hareketler kodla üretilir. Yaralanmada eklem kısıtları, sürtünme ve yerçekimi uygulanır. Kara araçları ve helikopterler kodla oluşturulan, kamuflajlı ve hareketli parçalara sahip stilize modellerdir. Yoğun sahnelerde ve yüksek hızlarda performans cihaza göre değişir.
-- Rapier duvar ve enkaz için kullanılır. Enkaz zemini düz bir çarpışma düzlemidir. Siper ve kraterler görsel yükseklik ağını değiştirir. Piyadeler bu yüzeyi örnekler. Bina yıkımı kademeli panel sistemidir. Katlar ve pencere konumları basitleştirilmiştir. Oda oda hareket, ileri araç çarpışmaları ve tam bina statiği simüle edilmez. Mermi uçuşu basitleştirilmiştir.
-- Yeraltı iki giriş arasındaki geçişi gösterir. Gece görüşü ve termal seçenekler görsel filtredir. Çevrim içi oyun, tam şehir simülasyonu ve tekrar düzenleyicisi yoktur.
-- Kapak bir konsept görseldir. Dokular ve ağaç görselleri yapay zekâ yardımıyla hazırlanmıştır. Ses efektleri özgün üretimdir.
-- engine.js içinde Three.js r160 ve Rapier 3D Compat 0.14.0 bulunur. LICENSE-three.txt ve LICENSE-Rapier.txt dağıtımda kalmalıdır.
+Three.js r160 ve Rapier 3D Compat 0.14.0 lisansları pakettedir. Kapak konsept görselidir. Yerel dosyalar dışında oyun sunucusu veya API anahtarı gerekmez.
