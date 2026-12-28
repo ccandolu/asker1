@@ -1,25 +1,17 @@
-onmessage = ({ data: [edge, worldCode, cold, dry, hill6] }) => {
+importScripts("relief7.js");
+onmessage = ({ data: [edge, worldCode, cold, dry, hill6, area] }) => {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
     wrap = (v) => v - Math.round(v / 200) * 200;
   function natural(x, z) {
-    const a = Math.abs(x),
-      d = Math.abs(z),
-      h = clamp((a - 11) / 27, 0, 1) * clamp((d - 39) / 64, 0, 1);
-    if (!h) return 0;
-    const f = Math.min(1, Math.abs(wrap(z)) / 50),
-      u =
-        Math.sin(x * 0.009 + worldCode) +
-        Math.cos(z * 0.012 - worldCode) +
-        0.53 * Math.sin(x * 0.026 + z * 0.019);
-    return (
-      h *
-      h *
-      (0.22 + 0.78 * f) *
-      hill6 *
-      (2 + u * u * 3 + 1.3 * Math.sin(z * 0.14 + x * 0.071)) *
-      clamp((d - 240) / 160 + 0.23, 0, 1) *
-      clamp((Math.abs(wrap(z)) - 30) / 36 + Math.max(0, (d - 260) / 80), 0, 1)
-    );
+    let y = ridge7(x, z, worldCode, hill6),
+      t = (q) => {
+        q = clamp(q, 0, 1);
+        return q * q * (3 - 2 * q);
+      };
+    if (area.sea) y *= 1 - t((z - area.coast + 70) / 70);
+    if (area.channels === 2)
+      y *= t((Math.abs(x - area.side) - area.width) / 22);
+    return y;
   }
   if (!self.OffscreenCanvas) return close();
   let c = new OffscreenCanvas(768, 768),

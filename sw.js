@@ -1,7 +1,7 @@
-const name6 = "iron-sector-6-" + self.registration.scope;
+const name6 = "iron-sector-8-" + self.registration.scope;
 const assets = [
   "./",
-  ".nojekyll",
+
   "0.glb",
   "1.glb",
   "2.wav",
@@ -12,8 +12,19 @@ const assets = [
   "barlow-condensed-latin-ext-700-normal.woff2",
   "cover.png",
   "design.css",
+  "touch.css",
   "engine.js",
   "game.js",
+  "relief7.js",
+  "sector.js",
+  "effects7.js",
+  "air.js",
+  "v8.css",
+  "atlas8.js",
+  "fleet8.js",
+  "live8.js",
+  "v8.js",
+  "sector.css",
   "ibm-plex-mono-latin-500-normal.woff2",
   "ibm-plex-mono-latin-ext-500-normal.woff2",
   "index.html",
@@ -33,7 +44,15 @@ self.addEventListener("install", (e) =>
       .then(() => self.skipWaiting()),
   ),
 );
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) =>
+  e.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      caches.delete("iron-sector-7-" + self.registration.scope),
+      caches.delete("iron-sector-6-mobile1-" + self.registration.scope),
+    ]),
+  ),
+);
 self.addEventListener("fetch", (e) => {
   if (
     e.request.method === "GET" &&

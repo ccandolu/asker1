@@ -4,11 +4,52 @@ const $ = (s) => document.getElementById(s),
   PI = Math.PI,
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
   V = (...p) => new T.Vector3(...p);
-let renderer;
+const mobileDevice =
+  matchMedia("(pointer: coarse)").matches ||
+  (navigator.maxTouchPoints > 0 &&
+    Math.min(screen.width, screen.height) <= 1024);
+const mobileTier = () => [1, 2, 0, 3][$i("quality")] ?? 1;
+let renderer,
+  pixelLimit = 1,
+  mobileSamples = 0,
+  mobileMillis = 0,
+  mobileStable = 0;
+function targetFPS() {
+  if ($("battery8")?.checked) return 24;
+  if ($i("fps") === 3) return 45;
+  if (!mobileDevice) return $i("fps") === 1 ? 30 : 60;
+  if (demo) return shown6 === "main" ? 24 : 15;
+  return $i("fps") === 2 ? 60 : 30;
+}
+function mobileScale(dt) {
+  if (
+    !mobileDevice ||
+    demo ||
+    $i("fps") !== 0 ||
+    inPhoto ||
+    mapView() ||
+    dt <= 0
+  )
+    return;
+  mobileMillis += dt;
+  mobileSamples++;
+  if (mobileMillis < 2) return;
+  let avg = mobileMillis / mobileSamples,
+    current = renderer.getPixelRatio();
+  mobileStable = avg < 0.036 ? mobileStable + 1 : 0;
+  let delta = avg > 0.043 ? -0.12 : mobileStable >= 4 ? 0.06 : 0;
+  if (delta) {
+    let next = clamp(current + delta, Math.min(0.72, pixelLimit), pixelLimit);
+    if (Math.abs(next - current) > 0.01) renderer.setPixelRatio(next);
+    mobileStable = 0;
+  }
+  mobileMillis = mobileSamples = 0;
+}
+
 try {
   renderer = new T.WebGLRenderer({
     canvas: $("view"),
-    antialias: true,
+    antialias: !mobileDevice,
     powerPreference: "high-performance",
   });
 } catch (e) {
@@ -170,6 +211,7 @@ function surf(x, y, z, w, h, d, c, i, rx = 0) {
 }
 function river(x, z) {
   if (Math.abs(x) < 10 && broken.some((b) => Math.abs(z - b) < 5)) return true;
+  if (extraWet8(x, z)) return true;
   if (wet(x, z)) return true;
   return (
     !dry &&
@@ -205,6 +247,7 @@ foliage.onBeforeCompile = (sh) => {
 function initMap() {
   world.traverse((m) => {
     if (m.isInstancedMesh) m.dispose();
+    m.material?.bumpMap?.dispose();
     if (m.material && m.material !== mat && m.material !== foliage) {
       if (!surfaces.includes(m.material.map)) m.material.map?.dispose();
       m.material.dispose();
@@ -212,13 +255,15 @@ function initMap() {
     if (m.geometry && !geos.includes(m.geometry)) m.geometry.dispose();
   });
   world.clear();
+  mobileHouses.clear();
   houses = [];
   region = $i("region");
   cold = region === 2 || $i("season") === 3;
   dry = region === 1;
   atmosphere = $i("weather");
-  cold ||= $i("biome") === 4;
-  dry ||= $i("biome") === 3;
+  cold ||= [4, 9].includes($i("biome"));
+  dry = area8.channels === 0;
+  cold ||= area8.snow;
   seed = worldCode + region * 415;
   sun.intensity = [2.25, 1.05, 1.35, 0.75][atmosphere];
   sun.color.set([0xffdeb1, 0xd2dfff, 0xfff3df, 0x94b8ff][atmosphere]);
@@ -228,14 +273,28 @@ function initMap() {
   scene.fog.far = atmosphere === 0 ? 306 : 267;
   let high = [1, 3].includes($i("quality"));
   renderer.shadowMap.enabled = true;
-  sun.shadow.mapSize.setScalar($i("quality") === 2 ? 1024 : high ? 4096 : 2048);
+  sun.shadow.mapSize.setScalar(
+    mobileDevice
+      ? [512, 1024, 1536, 2048][mobileTier()]
+      : $i("quality") === 2
+        ? 1024
+        : high
+          ? 4096
+          : 2048,
+  );
   if (sun.shadow.map) {
     sun.shadow.map.dispose();
     sun.shadow.map = null;
   }
   renderer.shadowMap.needsUpdate = true;
   const tex = document.createElement("canvas");
-  tex.width = tex.height = high ? 4096 : 2048;
+  tex.width = tex.height = mobileDevice
+    ? high
+      ? 2048
+      : 1024
+    : high
+      ? 4096
+      : 2048;
   let p = tex.getContext("2d");
   p.scale(tex.width / 200, tex.width / 200);
   p.translate(100, 100);
@@ -304,7 +363,7 @@ function initMap() {
   water = null;
   if (!dry) {
     water = new T.Mesh(
-      new T.PlaneGeometry(18.2, edge * 2 + 200),
+      new T.PlaneGeometry(18.2, edge * 5 + 2100),
       new T.ShaderMaterial({
         uniforms: {
           time: { value: 0 },
@@ -316,8 +375,8 @@ function initMap() {
  varying vec2 v;uniform float time,night;
  float hash(vec2 p){return fract(sin(dot(p,vec2(57.6,44.23)))*42568.1);}
  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
- void main(){vec2 a=vec2(v.x*18.,v.y*${edge * 2 + 200}.+time*1.4);float q=n(a*1.2)+n(a*vec2(2.,6.)+time*.45)*.46+n(a*vec2(5.,16.))*.27;
- float e=smoothstep(.23,.49,abs(v.x-.5));vec3 color=mix(vec3(.09,.17,.18),vec3(.38,.52,.54),q*.66);color+=vec3(.31)*smoothstep(1.28,1.54,q+e*.22);color*=.68+.32*smoothstep(3.,7.,abs(v.y*${edge * 2 + 200}.-100.));gl_FragColor=vec4(color*night,1.);}`,
+ void main(){vec2 a=vec2(v.x*18.,v.y*${edge * 5 + 2100}.+time*1.4);float q=n(a*1.2)+n(a*vec2(2.,6.)+time*.45)*.46+n(a*vec2(5.,16.))*.27;
+ float e=smoothstep(.23,.49,abs(v.x-.5));vec3 color=mix(vec3(.09,.17,.18),vec3(.38,.52,.54),q*.66);color+=vec3(.31)*smoothstep(1.28,1.54,q+e*.22);color*=.68+.32*smoothstep(3.,7.,abs(v.y*${edge * 5 + 2100}.-100.));gl_FragColor=vec4(color*night,1.);}`,
       }),
     );
     water.rotation.x = -PI / 2;
@@ -495,24 +554,7 @@ function relief(x, z) {
   return sculpt(x, z, natural(x, z));
 }
 function natural(x, z) {
-  const a = Math.abs(x),
-    d = Math.abs(z),
-    h = clamp((a - 11) / 27, 0, 1) * clamp((d - 39) / 64, 0, 1);
-  if (!h) return 0;
-  const f = Math.min(1, Math.abs(wrap(z)) / 50),
-    u =
-      Math.sin(x * 0.009 + worldCode) +
-      Math.cos(z * 0.012 - worldCode) +
-      0.53 * Math.sin(x * 0.026 + z * 0.019);
-  return (
-    h *
-    h *
-    (0.22 + 0.78 * f) *
-    hill6 *
-    (2 + u * u * 3 + 1.3 * Math.sin(z * 0.14 + x * 0.071)) *
-    clamp((d - 240) / 160 + 0.23, 0, 1) *
-    clamp((Math.abs(wrap(z)) - 30) / 36 + Math.max(0, (d - 260) / 80), 0, 1)
-  );
+  return geoY8(x, z, ridge7(x, z, worldCode, hill6));
 }
 function stream(force = false) {
   let x = Math.round(focus.x / 40) * 40,
@@ -543,6 +585,7 @@ function stream(force = false) {
     }
   }
   let saved = seed;
+  trees8 = [];
   for (let { g, i, count } of forest) {
     let n = 0;
     for (let a = x - 80; a <= x + 80; a += 40)
@@ -557,7 +600,7 @@ function stream(force = false) {
             zz = b + r() * 40 - 20,
             h = 3 + r() * 8;
           if (
-            (Math.abs(zz - 200) < 34 && xx < -60 && xx > -260) ||
+            exclude7(xx, zz) ||
             (cold && i === 2) ||
             (!cold && i === 3) ||
             Math.abs(xx) < 10 ||
@@ -568,6 +611,7 @@ function stream(force = false) {
           )
             continue;
           for (let k = 0; k < 3; k++) {
+            if (!k) trees8.push({ x: xx, z: zz, y: relief(xx, zz) + h });
             obj.position.set(xx, relief(xx, zz) + h * 0.46, zz);
             obj.rotation.set(-0.08, (k * PI) / 3 + 0.4, 0);
             obj.scale.set(h * 0.94, h, 1);
@@ -591,7 +635,13 @@ function stream(force = false) {
 }
 function route(u, x, z) {
   x = clamp(x, -edge, edge);
-  z = clamp(z, -edge, edge);
+  z = clamp(z, -edge, area8.sea ? area8.coast - 3 : edge);
+  if (
+    area8.channels === 2 &&
+    Math.abs(x - area8.side) < area8.width &&
+    Math.abs(wrap(z)) > 4
+  )
+    x = area8.side + (x < area8.side ? -1 : 1) * (area8.width + 1);
   if (prep && $i("preset") < 3) x = u.team ? Math.max(x, 0) : Math.min(0, x);
   let path = [],
     pad = u.car ? 2 : 0.54;
@@ -646,6 +696,7 @@ function route(u, x, z) {
   }
   if (u.heli) path.push([x, z]);
   else {
+    channelRoute8(u, x, z, path, leg);
     if (!dry && u.x * x < 0) {
       let bz = bridges()
           .filter((b) => !broken.includes(b))
@@ -663,6 +714,7 @@ function route(u, x, z) {
       }
       leg(s * 11, bz);
       path.push([-s * 11, bz]);
+      if (u.x < 0) channelRoute8(u, x, z, path, leg);
     }
     leg(x, z);
   }
@@ -713,14 +765,15 @@ const mobileMeshes = geos.map((g) => {
 dyn.visible = false;
 function updateModels() {
   mobileMeshes.forEach((m) => (m.count = 0));
-  dyn.updateMatrixWorld(true);
+  dyn.updateWorldMatrix(true, false);
   for (let root of dyn.children)
     if (
       root.visible &&
       (!root.isGroup ||
         length(root.position, focus) < 154 ||
         root.position.lengthSq() === 0)
-    )
+    ) {
+      root.updateMatrixWorld(true);
       root.traverseVisible((b) => {
         if (!b.isMesh) return;
         let m = mobileMeshes[geos.indexOf(b.geometry)];
@@ -728,6 +781,7 @@ function updateModels() {
         m.setMatrixAt(m.count, b.matrixWorld);
         m.setColorAt(m.count++, b.material.color);
       });
+    }
   for (let m of mobileMeshes)
     if (m.count) {
       m.instanceMatrix.needsUpdate = true;
@@ -818,13 +872,19 @@ function bang(u, boom = false) {
     g = ctx.createGain(),
     p = ctx.createStereoPanner(),
     f = ctx.createBiquadFilter(),
-    d = length(u, focus);
+    d = Math.hypot(
+      u.x - cam.position.x,
+      u.z - cam.position.z,
+      cam.position.y - ground(u.x, u.z),
+    );
   src.buffer = clips[boom ? 3 : 2];
   src.playbackRate.value = (boom ? 0.93 : u.car ? 0.66 : 0.94) + r() * 0.18;
   g.gain.value = (boom ? 0.85 : u.car ? 0.39 : 0.21) / (1 + d * 0.049);
   p.pan.value = stereo(u);
   if (inside(u.x, u.z)) echo5(f);
-  f.frequency.value = 14500 / (1 + d * 0.075);
+  f.frequency.value =
+    (under || inside(cam.position.x, cam.position.z) ? 2400 : 14500) /
+    (1 + d * 0.075);
   src.connect(f).connect(g).connect(p).connect(master);
   src.start(ctx.currentTime + d / 335, 0.045);
 }
@@ -834,7 +894,16 @@ function ambient() {
     .filter((u) => u.heli && u.hp > 0)
     .sort((a, b) => length(a, focus) - length(b, focus))[0];
   vol.gain.setTargetAtTime(
-    h && sound && state === "play" ? 0.5 / (1 + length(h, focus) * 0.056) : 0,
+    h && sound && state === "play"
+      ? 0.5 /
+          (1 +
+            Math.hypot(
+              cam.position.x - h.x,
+              cam.position.z - h.z,
+              cam.position.y - h.body.position.y,
+            ) *
+              0.056)
+      : 0,
     ctx.currentTime,
     0.12,
   );
@@ -846,7 +915,7 @@ function group(parent, x = 0, y = 0, z = 0) {
   b.position.set(x, y, z);
   return b;
 }
-function spawn(team, kind, x, z, id) {
+function spawn(team, kind, x, z, id, model8, origin8) {
   const heli = kind === 3,
     tank = kind === 4,
     med = kind === 1 || kind === 6,
@@ -864,6 +933,8 @@ function spawn(team, kind, x, z, id) {
   let max = heli ? 270 : tank ? 480 : car ? 330 : 100,
     u = {
       uid: ++serial,
+      model8,
+      origin8,
       team,
       kind,
       id: id ?? (heli ? 4 : car ? 3 : med ? 2 : 0),
@@ -927,6 +998,7 @@ function spawn(team, kind, x, z, id) {
     landed: heli && prep,
     level: 0,
   });
+  assign8(u);
   units.push(u);
   turnOnLights(u);
   body.rotation.y = team ? -1.57 : 1.57;
@@ -1082,6 +1154,7 @@ function spawn(team, kind, x, z, id) {
   if (heavy) {
     if (kind < 7) detail(u);
     finishVehicle(u);
+    fit8(u);
     u.body.traverse((m) => {
       if (m.geometry === geos[0] && Math.min(...m.scale.toArray()) > 0.21)
         m.geometry = geos[5];
@@ -1297,7 +1370,7 @@ let treeLoaded = new Promise((ok, fail) => {
   trees.onerror = fail;
   trees.src = "./trees.png";
 });
-const seg = 380,
+let seg = 380,
   stride = seg + 1,
   scale = seg / 200;
 function ground(x, z) {
@@ -1317,6 +1390,11 @@ function ground(x, z) {
   );
 }
 function buildGround(gt) {
+  if (mobileDevice) {
+    seg = [160, 200, 252, 320][mobileTier()];
+    stride = seg + 1;
+    scale = seg / 200;
+  }
   terrain = new T.PlaneGeometry(200, 200, seg, seg);
   terrain.rotateX(-PI / 2);
   let p = terrain.attributes.position,
@@ -1345,7 +1423,7 @@ function buildGround(gt) {
   );
   if (marks?.tex) marks.tex.dispose();
   let c = document.createElement("canvas");
-  c.width = c.height = $i("quality") === 2 ? 1024 : 2048;
+  c.width = c.height = mobileDevice ? 1024 : $i("quality") === 2 ? 1024 : 2048;
   marks = c.getContext("2d");
   marks.scale(c.width / 200, c.width / 200);
   marks.translate(100, 100);
@@ -1362,7 +1440,13 @@ function buildGround(gt) {
       sh.fragmentShader.replace(
         "#include <map_fragment>",
         `
- diffuseColor*=texture2D(map,fract(vMapUv+shift));
+ vec2 full7=vMapUv+shift;
+ vec2 uv7=fract(full7);
+ vec3 land7=texture2D(map,uv7).rgb;
+ float remote=smoothstep(1.14,1.25,abs(full7.y-.5));
+ vec3 organic=texture2D(map,vec2(.49,.68)+.12*fract(full7*6.1)).rgb;
+ land7=mix(land7,organic,remote);
+ diffuseColor.rgb*=land7;
  vec4 details=texture2D(impressions,vMapUv);
  float grit=texture2D(surfaceNoise,fract(vMapUv*32.)).r;
  diffuseColor.rgb*=clamp(.69+grit*4.7,.76,1.34);
@@ -1479,6 +1563,56 @@ function grove() {
     world.add(g);
   }
 }
+// Batch only structural box meshes. Keep original transforms for ray hits, doors and panel damage.
+let mobileHouses = new Map();
+const mobileFrustum = new T.Frustum(),
+  projectionView = new T.Matrix4(),
+  boundsMobile = new T.Sphere();
+function drawMobileHouses() {
+  for (const bucket of mobileHouses.values()) bucket.count = 0;
+  for (const b of houses) {
+    if (!b.root.visible) continue;
+    b.root.updateMatrixWorld(true);
+    b.root.traverseVisible((o) => {
+      if (!o.userData.structure) return;
+      const mat = o.material,
+        key = mat.map || (mat.emissive.getHex() !== 0 ? "glass" : "plain");
+      let mesh = mobileHouses.get(key);
+      if (!mesh || mesh.count >= mesh.instanceMatrix.count) {
+        const limit = mesh ? mesh.count * 2 : 512;
+        const fresh = new T.InstancedMesh(
+          geos[0],
+          new T.MeshStandardMaterial({ map: mat.map, emissive: mat.emissive }),
+          limit,
+        );
+        if (key !== "glass") surface7(fresh.material);
+        fresh.frustumCulled = false;
+        fresh.castShadow = fresh.receiveShadow = true;
+        fresh.count = 0;
+        if (mesh) {
+          fresh.instanceMatrix.array.set(mesh.instanceMatrix.array);
+          fresh.setColorAt(0, col);
+          fresh.instanceColor.array.set(mesh.instanceColor.array);
+          fresh.count = mesh.count;
+          world.remove(mesh);
+          mesh.material.dispose();
+          mesh.dispose();
+        }
+        world.add(fresh);
+        mobileHouses.set(key, fresh);
+        mesh = fresh;
+      }
+      mesh.setMatrixAt(mesh.count, o.matrixWorld);
+      mesh.setColorAt(mesh.count++, mat.color);
+    });
+  }
+  for (const mesh of mobileHouses.values()) {
+    mesh.visible = mesh.count > 0;
+    if (mesh.visible) {
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
 function building(x, z, w, d, h) {
   let b = {
     x,
@@ -1506,6 +1640,10 @@ function building(x, z, w, d, h) {
     });
   function cube(parent, m, x, y, z, w, h, d, rx = 0) {
     let a = new T.Mesh(geos[0], m);
+    {
+      a.userData.structure = true;
+      m.visible = false;
+    }
     a.scale.set(w, h, d);
     a.position.set(x, y, z);
     a.rotation.x = rx;
@@ -1624,6 +1762,7 @@ function damage(b, amount, x, z, quiet = false) {
     b.stage++;
     let p = panel.getWorldPosition(V());
     if (!quiet) {
+      burst7(p);
       debris(p.x, 2, p.z, 4);
       cloud(p.x, 2, p.z, 1.7, "dust");
     }
@@ -1727,13 +1866,13 @@ function cloud(x, y, z, size, kind) {
   m.material.rotation = r() * PI;
   m.scale.setScalar(size * 0.3);
   smokes.add(m);
-  let life = fire ? 0.65 : smoke ? 4.5 : 2.3;
+  let life = fire ? 0.65 : smoke ? 7.4 : 2.3;
   particles.push({
     m,
     life,
     time: 0,
     size,
-    v: V(r() - 0.32, smoke ? 1.86 : 1.17, r() - 0.5),
+    v: V(r() - 0.5 + wind7.x, smoke ? 2.22 : 1.17, r() - 0.5 + wind7.z),
   });
 }
 function blast(x, z, power = 1, skip = null) {
@@ -1834,7 +1973,14 @@ function cycleWorld(dt) {
     marks.dirty = false;
     windTime = elapsed;
   }
-  if (elapsed - lastShadow > ($i("quality") === 2 ? 0.48 : 0.085)) {
+  if (
+    elapsed - lastShadow >
+    (mobileDevice
+      ? [0.5, 0.24, 0.16, 0.1][mobileTier()]
+      : $i("quality") === 2
+        ? 0.48
+        : 0.085)
+  ) {
     renderer.shadowMap.needsUpdate = true;
     lastShadow = elapsed;
   }
@@ -1925,6 +2071,8 @@ function animateMan(u, dt, moving, crouch) {
       b["Arm" + id].rotation.x = -2.2 + a * 0.13;
     } else b.Hips.rotation.x = 0;
   }
+  pose7(u, dt, moving, crouch);
+  idle8(u, moving);
 }
 function syncFallen(u) {
   let p = u.rig.p,
@@ -1998,8 +2146,9 @@ function drawTunnel() {
     m.position.set(x, y, z);
     room.add(m);
   };
+  decorateTunnel8(room, l, box);
   box(0, -0.12, l / 2, 4, 0.21, l + 1, 0x967753);
-  for (let i = 0; i <= l; i += 2) {
+  for (let i = 0; i <= l; i += Math.max(2, l / 120)) {
     for (let s of [-1, 1]) {
       box(s * 2, 0.48, i, 0.24, 1.3, 2, 0x635748);
       box(s * 1.83, 0.67, i, 0.26, 1.54, 0.28, 0x473626);
@@ -2015,6 +2164,7 @@ function drawTunnel() {
 }
 function layer(value) {
   under = value;
+  if (!under) $("scene8").hidden = true;
   world.visible = !under;
   smokes.visible = !under;
   underground.visible = under;
@@ -2022,6 +2172,7 @@ function layer(value) {
   $("layer").textContent = under ? "Yüzeye dön" : "Yeraltı";
   scene.background.set(under ? 0x0e1316 : 0xb5bfbe);
   if (under) {
+    if (tunnels.length < 2) return;
     focus.set(
       (tunnels[0].x + tunnels[1].x) / 2,
       0,
@@ -2488,7 +2639,9 @@ function tick(dt) {
   shake = Math.max(0, shake - dt * 2);
   elapsed += dt;
   manage(dt);
+  simulation8(dt);
   sim5(dt);
+  airTick(dt);
   notice -= dt;
   scan = Math.max(0, scan - dt);
   cooldown = Math.max(0, cooldown - dt);
@@ -2702,7 +2855,7 @@ function tick(dt) {
       );
     }
     motion(u, dt, moving);
-    if (u.model) {
+    if (u.model && length(u, focus) < 159) {
       u.model.visible = u.root.visible && !under;
       animateMan(u, dt, moving, crouch);
     }
@@ -2748,7 +2901,7 @@ function setup(save) {
     ? save.remaining
     : [-1, 180, 300, 600, 900, 1800][$i("prepTime")];
   cease = prep;
-  edge = 500 * 2 ** $i("size");
+  edge = [500, 1000, 2000, 4000, 5000, 10000][$i("size")] || 500;
   base = 200 * Math.floor((edge - 50) / 200);
   stock =
     save?.stock ||
@@ -2768,6 +2921,8 @@ function setup(save) {
   observing = save ? save.observing : [1, 3].includes($i("control"));
   current = $i("side");
   layout6(save);
+  init7(save);
+  reset8(save);
   initMap();
   makeChart();
   groups4 = {};
@@ -2777,6 +2932,9 @@ function setup(save) {
   buildEnvironment();
   field5();
   land6();
+  build7();
+  optics7();
+  buildAtlas8();
   windTime = 0;
   layer(false);
   let preset = $i("preset");
@@ -2799,7 +2957,15 @@ function setup(save) {
     cease = save.cease;
     for (let t of save.trenches) dig(...t);
     for (let d of save.units) {
-      let u = spawn(d.team, d.kind, d.x, d.z, d.id);
+      let u = spawn(
+        d.team,
+        d.kind,
+        d.x,
+        d.z,
+        d.id,
+        d.stats?.model8,
+        d.stats?.origin8,
+      );
       if (!d.hp && !d.stats?.recover) {
         down(u, 0, 0);
         u.wound = d.wound;
@@ -2843,10 +3009,12 @@ function setup(save) {
   );
   angle = save?.angle ?? (current ? -0.69 : 0.69);
   span =
-    save?.span ?? Math.min(58, Math.max(26, (37 * innerHeight) / innerWidth));
+    save?.span ?? Math.min(45, Math.max(20, (27 * innerHeight) / innerWidth));
   zoomTarget = span;
-  tilt = save?.tilt ?? 0.81;
+  tilt = save?.tilt ?? 0.49;
   restore5(save);
+  airSetup(save);
+  start8(save);
   stream(true);
   for (let u of units) if (observing) u.auto = true;
   speed = 1;
@@ -2870,6 +3038,8 @@ function snapshot() {
   return {
     when: Date.now(),
     six: config6(),
+    air7: airSave(),
+    v8: store8(),
     outage6,
     barriers6: houses.map((b) => !!b.barricade),
     ...persist5(),
@@ -2897,6 +3067,8 @@ function snapshot() {
     trenches: trenches.map((t) => [t.x, t.z, t.x2, t.z2, t.progress]),
     units: units.map((u) => ({
       stats: {
+        model8: u.model8,
+        origin8: u.origin8,
         profile: u.profile,
         parts: u.parts,
         prone: u.prone,
@@ -2953,13 +3125,27 @@ let portrait = innerHeight > innerWidth;
 function resize() {
   if (portrait !== innerHeight > innerWidth) {
     portrait = !portrait;
-    if (state === "play") zoomTarget = span = Math.min(58, initial());
+    if (state === "play" && !mobileDevice)
+      zoomTarget = span = Math.min(58, initial());
+    if (mobileDevice && state === "play") {
+      clearTouch();
+      anchorZoom = null;
+      if (atlasMode) span = zoomTarget = maxSpan();
+    }
   }
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio, [1.45, 2, 1, 2][$i("quality")]),
+  pixelLimit = Math.min(
+    devicePixelRatio,
+    mobileDevice
+      ? Math.min(
+          [0.92, 1.22, 1.45, 1.75][mobileTier()],
+          Math.sqrt(1350000 / (innerWidth * innerHeight)),
+        )
+      : [1.45, 2, 1, 2][$i("quality")],
   );
+  renderer.setPixelRatio(pixelLimit);
+  mobileMillis = mobileSamples = mobileStable = 0;
   renderer.setSize(innerWidth, innerHeight, false);
-  let d = Math.min(devicePixelRatio, 2);
+  let d = Math.min(devicePixelRatio, mobileDevice ? 1.6 : 2);
   overlay.width = innerWidth * d;
   overlay.height = innerHeight * d;
   pen.setTransform(d, 0, 0, d, 0, 0);
@@ -2991,6 +3177,8 @@ let eye = 0,
 const maxSpan = () => edge * 2.18 * Math.max(1, innerHeight / innerWidth),
   mapView = () => atlasMode;
 function setView(i) {
+  lens8 = "";
+  if (typeof exitAir === "function") exitAir();
   atlasMode = false;
   eye = 0;
   look = eyeTilt = 0;
@@ -3044,14 +3232,18 @@ function camera() {
   focus.z = clamp(focus.z, -edge, edge);
   if (fp) focus.set(a.x, 0, a.z);
   cam.aspect = aspect;
-  cam.fov = fp ? clamp(56 + Math.log(span / 8) * 22, 22, 100) : high ? 32 : 36;
+  cam.fov = fp
+    ? clamp(64 + Math.log(span / 8) * 22, 22, 100)
+    : high
+      ? 32
+      : 36 + 23 / (1 + span / 16);
   if (inPhoto) cam.fov = num6("fov6");
   cam.near = fp ? 0.045 : Math.max(0.045, span * 0.002);
-  cam.far = edge * 16 + 1500;
+  cam.far = edge * 20 + 8800;
   let radius = (span * 0.5) / Math.tan((cam.fov * PI) / 360),
     pitch = high
       ? PI / 2 - 0.0001
-      : tilt + (1.44 - tilt) * clamp((span - 90) / 440, 0, 1),
+      : tilt + (1.41 - tilt) * smooth7(110, Math.min(1400, edge * 1.5), span),
     yaw = high ? 0 : angle;
   let at = focus.clone();
   at.y =
@@ -3088,11 +3280,17 @@ function camera() {
   }
   if (!check6("motion6") && shake > 0 && !high)
     cam.position.x += Math.sin(elapsed * 122) * shake * 0.34;
+  if (!high && !under && !fp)
+    cam.position.y = Math.max(
+      cam.position.y,
+      ground(cam.position.x, cam.position.z) + 0.76,
+    );
+  camera8(at, fp, high);
   cam.lookAt(at);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   scene.fog.near = (fp ? 0 : radius) + (storm ? 4 : 23);
-  scene.fog.far = scene.fog.near + Math.max(storm ? 78 : 340, span * 2.1);
+  scene.fog.far = scene.fog.near + Math.max(storm ? 175 : 710, span * 1.85);
   const w = clamp(span * 1.36, 17, 106);
   Object.assign(sun.shadow.camera, { left: -w, right: w, top: w, bottom: -w });
   sun.shadow.camera.updateProjectionMatrix();
@@ -3121,6 +3319,15 @@ function unproject(x, y) {
   return p;
 }
 function zoom(f, x = innerWidth / 2, y = innerHeight / 2) {
+  if (lens8 === "free") {
+    flightHeight8 = clamp(flightHeight8 * f, 2, 750);
+    span = zoomTarget = 25 + flightHeight8 * 0.55;
+    return;
+  }
+  if (airFocus()) {
+    flightScale = clamp(flightScale * f, 0.45, 4);
+    return;
+  }
   newStart = 0;
   if (atlasMode) atlasMode = false;
   if (!eye && !follow && state === "play")
@@ -3169,6 +3376,10 @@ function chart() {
   c.fillStyle = dry ? "#574b36" : cold ? "#606e70" : "#253d36";
   c.fillRect(-edge, -edge, edge * 2, edge * 2);
   if (chartBitmap) c.drawImage(chartBitmap, -edge, -edge, edge * 2, edge * 2);
+  c.fillStyle = "#316979";
+  if (area8.sea) c.fillRect(-edge, area8.coast, 2 * edge, edge - area8.coast);
+  if (area8.channels === 2)
+    c.fillRect(area8.side - area8.width, -edge, area8.width * 2, edge * 2);
   c.strokeStyle = "#b7d5bd21";
   c.lineWidth = 1 / k;
   for (let x = -edge; x <= edge; x += 100) {
@@ -3179,8 +3390,10 @@ function chart() {
     c.lineTo(edge, x);
     c.stroke();
   }
+  border8(c, k);
   c.fillStyle = "#b4ac8888";
-  for (let z of bridges()) c.fillRect(-edge, z - 4, edge * 2, 8);
+  for (let z of bridges().filter((v) => !area8.sea || v < area8.coast))
+    c.fillRect(-edge, z - 4, edge * 2, 8);
   if (!dry) {
     c.fillStyle = "#285f79";
     c.fillRect(-9, -edge, 18, edge * 2);
@@ -3232,6 +3445,8 @@ function openDrawer(id) {
   $("tray").hidden = true;
   $("wheel5").hidden = true;
   let hide = !$("drawer").hidden && !$(id).hidden;
+  $("drawer").scrollTop = 0;
+  last8 = performance.now();
   $("drawer").hidden = hide;
   for (let a of $("drawer").querySelectorAll("section")) a.hidden = a.id !== id;
   refresh5 = 0;
@@ -3239,8 +3454,17 @@ function openDrawer(id) {
 function ring(x, y) {
   let a = $("wheel5");
   a.hidden = false;
-  a.style.left = clamp(x - 111, 0, innerWidth - 222) + "px";
-  a.style.top = clamp(y - 111, 0, innerHeight - 222) + "px";
+  let side =
+    mobileDevice && innerWidth > innerHeight
+      ? Math.min(56, (innerWidth - 222) / 2)
+      : 0;
+  a.style.left = clamp(x - 111, side, innerWidth - 222 - side) + "px";
+  a.style.top =
+    clamp(
+      y - 111,
+      mobileDevice ? 28 : 0,
+      innerHeight - (mobileDevice ? 252 : 222),
+    ) + "px";
   a.replaceChildren();
   (squad()[0]?.heavy
     ? [
@@ -3413,7 +3637,7 @@ function hud() {
     red = teamColor(1 - current);
   tags = [];
   pen.clearRect(0, 0, innerWidth, innerHeight);
-  if (inPhoto || demo) return;
+  if (inPhoto || demo || sub8) return;
   if (mapView()) chart();
   if (eye === 5) cockpit();
   if (reel) {
@@ -3423,8 +3647,13 @@ function hud() {
   if ($("ui").hidden) return;
   mini.fillStyle = dry ? "#665138" : cold ? "#737a77" : "#343e32";
   mini.fillRect(0, 0, 312, 248);
+  mini.fillStyle = "#346c80";
+  if (area8.sea) mini.fillRect(0, 124 + (124 * area8.coast) / edge, 312, 124);
+  if (area8.channels === 2)
+    mini.fillRect(155 + (156 * area8.side) / edge, 0, 3, 248);
   mini.fillStyle = "#938365";
-  for (let z of bridges()) mini.fillRect(0, 124 + (z * 124) / edge - 1, 312, 2);
+  for (let z of bridges().filter((v) => !area8.sea || v < area8.coast))
+    mini.fillRect(0, 124 + (z * 124) / edge - 1, 312, 2);
   if (!dry) {
     mini.fillStyle = "#508096";
     mini.fillRect(154, 0, 4, 248);
@@ -3823,6 +4052,9 @@ $("special").onclick = () => {
     chooseMode("tunnel");
     return;
   }
+  transfer8();
+};
+function transfer8() {
   let a = squad().filter((u) => !u.heavy),
     n = 0;
   for (let u of a) {
@@ -3838,7 +4070,7 @@ $("special").onclick = () => {
     n++;
   }
   tell(n ? n + " asker tünele girdi" : "Piyadeyi bir girişe yaklaştır");
-};
+}
 $("attack").onclick = () => chooseMode("attack");
 $("enter").onclick = () => chooseMode("enter");
 $("board").onclick = loadCrew;
@@ -3847,6 +4079,7 @@ $("layer").onclick = () => {
   else tell("İsyancılarla iki tünel girişi oluştur");
 };
 function tap(v, x, y, button) {
+  if (airFocus()) return;
   if (mapView() && !mode && button === 0) {
     atlasMode = false;
     angle = 0.69;
@@ -4035,7 +4268,8 @@ $("map").onpointerdown = (e) => {
   );
 };
 const points = new Map();
-let dragged = false;
+let dragged = false,
+  multiTouch = false;
 function gap() {
   let [a, b] = points.values();
   return Math.hypot(a.x - b.x, a.y - b.y) || 1;
@@ -4056,12 +4290,20 @@ overlay.onpointerdown = (e) => {
     return;
   }
   overlay.setPointerCapture(e.pointerId);
-  if (e.shiftKey || mode === "box") {
+  points.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if ((e.shiftKey || mode === "box") && points.size === 1) {
     boxStart = [e.clientX, e.clientY];
     return;
   }
-  points.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (points.size > 1) clearTimeout(tapDelay6);
+  multiTouch = points.size > 1;
+  if (points.size > 1) {
+    boxStart = null;
+    $("rubber").hidden = true;
+    clearTimeout(tapDelay6);
+    lastTouch6 = null;
+    routePoints = [];
+    clearTimeout(press);
+  }
   if (points.size === 3) {
     $("ui").hidden = !$("ui").hidden;
     clearTimeout(press);
@@ -4073,7 +4315,7 @@ overlay.onpointerdown = (e) => {
   clearTimeout(press);
   if (!dragged && mode === "route5")
     routePoints = [unproject(e.clientX, e.clientY)];
-  if (!inPhoto && !dragged && !mode && !dragView)
+  if (!airFocus() && !inPhoto && !dragged && !mode && !dragView)
     press = setTimeout(() => {
       dragged = true;
       ring(e.clientX, e.clientY);
@@ -4093,19 +4335,33 @@ overlay.onpointermove = (e) => {
   }
   let t = points.get(e.pointerId);
   if (!t) return;
-  if (points.size > 2) return;
+  if (airFocus() && points.size === 1) {
+    airAngle -= (e.clientX - t.x) * 0.008;
+    airTilt = clamp(airTilt + (e.clientY - t.y) * 0.006, -0.18, 1.43);
+    t.x = e.clientX;
+    t.y = e.clientY;
+    dragged = true;
+    clearTimeout(press);
+    return;
+  }
+  if (points.size > 2 || (multiTouch && points.size < 2)) return;
   if (points.size === 2) {
     let d = gap();
     let other = [...points.values()].find((k) => k !== t),
       da =
         Math.atan2(e.clientY - other.y, e.clientX - other.x) -
         Math.atan2(t.y - other.y, t.x - other.x);
-    angle -= Math.atan2(Math.sin(da), Math.cos(da));
-    tilt = clamp(tilt + (e.clientY - t.y) * 0.002, 0.08, 1.54);
+    if (d > 30)
+      angle -= clamp(Math.atan2(Math.sin(da), Math.cos(da)), -0.23, 0.23);
+    tilt = clamp(tilt + (e.clientY - t.y) * 0.002, 0.035, 1.54);
     t.x = e.clientX;
     t.y = e.clientY;
     let a = [...points.values()];
-    zoom(d / gap(), (a[0].x + a[1].x) / 2, (a[0].y + a[1].y) / 2);
+    zoom(
+      Math.max(28, d) / Math.max(28, gap()),
+      (a[0].x + a[1].x) / 2,
+      (a[0].y + a[1].y) / 2,
+    );
     return;
   }
   if (!dragged && Math.hypot(t.x - e.clientX, t.y - e.clientY) < 5) return;
@@ -4124,7 +4380,7 @@ overlay.onpointermove = (e) => {
       eyeTilt = clamp(eyeTilt + (e.clientY - t.y) * 0.006, -1.2, 1.2);
     } else {
       angle -= (e.clientX - t.x) * 0.009;
-      tilt = clamp(tilt + (e.clientY - t.y) * 0.006, 0.25, 1.55);
+      tilt = clamp(tilt + (e.clientY - t.y) * 0.006, 0.035, 1.55);
     }
     t.x = e.clientX;
     t.y = e.clientY;
@@ -4136,14 +4392,38 @@ overlay.onpointermove = (e) => {
   t.x = e.clientX;
   t.y = e.clientY;
 };
-overlay.onpointercancel = (e) => points.delete(e.pointerId);
+function clearTouch() {
+  clearTimeout(press);
+  clearTimeout(tapDelay6);
+  points.clear();
+  heldZoom = 0;
+  lastTouch6 = null;
+  dragged = true;
+  boxStart = null;
+  routePoints = [];
+  $("rubber").hidden = $("wheel5").hidden = true;
+}
+overlay.onpointercancel = clearTouch;
+overlay.onlostpointercapture = (e) => {
+  if (points.has(e.pointerId)) clearTouch();
+};
+document.addEventListener("visibilitychange", () => {
+  if (!mobileDevice || !document.hidden) return;
+  clearTouch();
+  if (inPhoto) closePhoto6();
+  if (!demo && state === "play") pause();
+  ctx?.suspend();
+});
 overlay.onpointerup = (e) => {
   clearTimeout(press);
-  if (mode === "route5" && routePoints.length) {
+  if (mode === "route5" && routePoints.length && points.size === 1) {
     points.clear();
     return finishPath();
   }
-  if (boxStart) return boxFinish(e);
+  if (boxStart) {
+    points.clear();
+    return boxFinish(e);
+  }
   if (!points.delete(e.pointerId) || dragged || state !== "play") return;
   if ($("ui").hidden) {
     $("ui").hidden = false;
@@ -4207,12 +4487,17 @@ window.onkeydown = (e) => {
 };
 window.onkeyup = (e) => (keys[e.code] = 0);
 window.onblur = () => {
+  if (mobileDevice) clearTouch();
   clearTimeout(press);
   heldZoom = 0;
   if (state === "play") pause();
 };
 function frame(t) {
-  if (state === "play" && t - last < 1000 / ($i("fps") === 1 ? 30 : 60) - 1) {
+  if (mobileDevice && (document.hidden || innerHeight > innerWidth)) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  if (state === "play" && t - last < 1000 / targetFPS() - 1.5) {
     requestAnimationFrame(frame);
     return;
   }
@@ -4240,17 +4525,38 @@ function frame(t) {
     zoomLevel.value = span;
     if (cinema) angle += dt * 0.18;
     viewSix(dt);
+    transportFrame8();
     camera();
+    airCamera(dt);
     skyFrame6(dt);
-    if (!mapView() && span < 220) stream();
-    landMesh.visible = span < 220;
+    if (!mapView() && span < 198) stream();
+    landMesh.visible = span < 198;
     sun.target.position.copy(focus);
     sun.position.copy(focus).add(V(-83, 71, -40));
-    for (let b of houses)
+    const detailRadius = mobileDevice
+      ? Math.min(165, Math.max(55, span * 1.04))
+      : 205;
+    houses.forEach((b, i) => {
       b.root.visible =
-        (span < 152 && length(b, focus) < 105) ||
-        houses.indexOf(b) >= proxies6.count;
+        (span < (mobileDevice ? 218 : 320) &&
+          length(b, focus) < detailRadius) ||
+        i >= proxies6.count;
+    });
+    if (mobileDevice)
+      mobileFrustum.setFromProjectionMatrix(
+        projectionView.multiplyMatrices(
+          cam.projectionMatrix,
+          cam.matrixWorldInverse,
+        ),
+      );
     for (let u of units) {
+      if (mobileDevice && u.model?.visible && u.hp && !u.aboard && !u.trip) {
+        boundsMobile.center.copy(u.model.position);
+        boundsMobile.center.y += 0.8;
+        boundsMobile.radius = 1.9;
+        if (!mobileFrustum.intersectsSphere(boundsMobile))
+          u.model.visible = false;
+      }
       if (length(u, focus) > 150 || !seen(u)) {
         u.root.visible = false;
         if (u.model) u.model.visible = false;
@@ -4260,13 +4566,20 @@ function frame(t) {
     bustle();
     shadowUnits();
     draw5(dt);
+    drawMobileHouses();
     renderSix(dt);
+    render8(dt);
+    frame7(dt);
+    airRender(dt);
     updateModels();
-    if (!mapView() && !reel) renderer.render(scene, cam);
+    if (!mapView() && !reel && !galleryState8) render7(dt);
     if (shutter6) capture6();
     capture5();
     hud();
+    airHUD();
+    hud8(dt);
   }
+  if (typeof galleryState8 !== "undefined" && galleryState8) drawGallery8();
   requestAnimationFrame(frame);
 }
 
@@ -4294,8 +4607,10 @@ atlas.onload = async () => {
   $("start").disabled = false;
   try {
     $("load").hidden = !localStorage.getItem(slotKey());
-    $("restore").hidden = !localStorage.getItem("iron6auto");
+    $("restore").hidden = !localStorage.getItem("iron8auto");
   } catch {}
+  while (typeof installed8 === "undefined")
+    await new Promise((ok) => setTimeout(ok, 20));
   start6();
 };
 atlas.onerror = () => ($("error").textContent = "atlas.png yüklenemedi");
@@ -4459,6 +4774,10 @@ function recruit(team, kind, n, v) {
     )
   )
     return tell($("site").options[type].text + " yakınında konum seç");
+  if (check6("credit8")) {
+    s.money = 999999;
+    s.men = 9999;
+  }
   if (s.money < cost || s.men < n) return tell("Kredi veya personel yetersiz");
   s.money -= cost;
   if (team === current) totals.spent += cost;
@@ -4504,7 +4823,15 @@ function manage(dt) {
     scene.children[0].intensity = 0.36 + daylight;
   }
   for (let q of queue)
-    if ((q.time -= dt) <= 0) {
+    if (
+      (!q.product ||
+        sites.some((b) => b.type === 4 && b.team === q.team && b.hp)) &&
+      (q.time -= dt) <= 0
+    ) {
+      if (q.product) {
+        deliver8(q);
+        continue;
+      }
       for (let j = 0; j < q.n; j++) {
         let u = spawn(
           q.team,
@@ -4523,7 +4850,7 @@ function manage(dt) {
   if (!demo && elapsed > autoClock + 60) {
     autoClock = elapsed;
     try {
-      localStorage.setItem("iron6auto", JSON.stringify(snapshot()));
+      localStorage.setItem("iron8auto", JSON.stringify(snapshot()));
     } catch {}
   }
   if (elapsed - aiClock < 1) return;
@@ -4646,6 +4973,7 @@ function motion(u, dt, moving) {
     if (moving) for (let w of u.wheels) w.rotation.x += dt * u.v * 1.8;
   }
   suspension(u, dt, moving);
+  motion7(u, dt, moving);
   if (moving && length(u, focus) < 60 && r() < dt * 2)
     cloud(u.x, u.heli ? 0.35 : 0.54, u.z, u.heli ? 2 : 0.5, "dust");
 }
@@ -4888,7 +5216,7 @@ function download(blob, name) {
 $("export").onclick = () =>
   download(
     new Blob([JSON.stringify(snapshot())], { type: "application/json" }),
-    "Iron-Sector-V6.json",
+    "Iron-Sector-V8.json",
   );
 $("import").onclick = () => $("file").click();
 $("file").onchange = async (e) => {
@@ -4938,7 +5266,7 @@ $("record").onclick = () => {
 
 $("restore").onclick = () => {
   audioInit();
-  setup(JSON.parse(localStorage.getItem("iron6auto")));
+  setup(JSON.parse(localStorage.getItem("iron8auto")));
 };
 let boxStart = null,
   groups4 = {},
@@ -4994,21 +5322,23 @@ function placeWorld() {
         ).rotation.x = PI / 2;
   }
   // runway and apron
-  let x = -160,
-    z = 200;
-  block(x, 0.045, z, 174, 0.1, 23, 0x4d5050);
-  for (let j = -80; j < 85; j += 10)
-    block(x + j, 0.11, z, 4, 0.015, 0.38, 0xe3dfca);
-  for (let s of [-1, 1]) {
-    block(x, 0.105, z + s * 10, 174, 0.01, 0.21, 0xd7ccaf);
-    for (let j = 0; j < 9; j++)
-      block(x + s * 79, 0.11, z - 8 + 2 * j, 9, 0.015, 0.9, 0xe3dfca);
-    block(x + 42 * s, 3, z + 21, 21, 6, 14, 0x797969);
-    block(x + 42 * s, 2.7, z + 13.9, 18, 5.4, 0.25, 0x383b3b);
+  for (let x of [-160, 160]) {
+    let z = 200;
+    block(x, 0.018, z, 174, 0.07, 62, 0x797972);
+    block(x, 0.045, z, 174, 0.1, 23, 0x4d5050);
+    for (let j = -80; j < 85; j += 10)
+      block(x + j, 0.11, z, 4, 0.015, 0.38, 0xe3dfca);
+    for (let s of [-1, 1]) {
+      block(x, 0.105, z + s * 10, 174, 0.01, 0.21, 0xd7ccaf);
+      for (let j = 0; j < 9; j++)
+        block(x + s * 79, 0.11, z - 8 + 2 * j, 9, 0.015, 0.9, 0xe3dfca);
+      block(x + 42 * s, 3, z + 39, 21, 6, 14, 0x797969);
+      block(x + 42 * s, 2.7, z + 31.9, 18, 5.4, 0.25, 0x383b3b);
+    }
+    block(x, 5, z + 36, 4, 10, 4, 0xaaa48f);
+    block(x, 10, z + 36, 7, 2.3, 6, 0x344851);
+    block(x, 11.3, z + 36, 7.7, 0.33, 6.7, 0xa6a897);
   }
-  block(x, 5, z + 18, 4, 10, 4, 0xaaa48f);
-  block(x, 10, z + 18, 7, 2.3, 6, 0x344851);
-  block(x, 11.3, z + 18, 7.7, 0.33, 6.7, 0xa6a897);
   if (!dry) {
     for (let j = 0; j < 7; j++)
       block(0, j * 0.92, 95 + j * 0.52, 23, 0.97, 5.1 - j * 0.47, 0x868782);
@@ -5041,10 +5371,10 @@ function bustle() {
       );
     else {
       let x = d * (((elapsed * 7 + a.i * 97 + edge) % (edge * 2)) - edge);
-      a.t.position.set(x, 0.04, 200 + 2 * d);
+      a.t.position.set(x, 0.04, 2 * d);
       a.t.rotation.y = d < 0 ? PI : 0;
     }
-    a.t.visible = length(a.t.position, focus) < 148;
+    a.t.visible = length(a.t.position, focus) < 148 && !area8.ruin;
   }
 }
 function boxFinish(e) {
@@ -5190,7 +5520,7 @@ let edits = [],
   lightPoles = [],
   wind = { value: 0 },
   tape = [],
-  slotKey = () => "IS6slot" + $i("slot5"),
+  slotKey = () => "IS8slot" + $i("slot5"),
   teamName = (i) => $("name" + i).value.slice(0, 20) || "Takım " + (i + 1),
   teamColor = (i) => $("color" + i).value;
 const metaIds = [
@@ -5699,6 +6029,8 @@ $("rain5").onclick = () => {
   tell(storm ? "Yağış başladı" : "Yağış durdu");
 };
 function shock5(x, z, p) {
+  shock7(x, z, p);
+  impact8(x, z, p);
   if (Math.abs(x) < 10 && !dry && p > 1) {
     let a = bridges().find((b) => Math.abs(b - z) < 4.6);
     if (a != null && !broken.includes(a)) {
@@ -5948,7 +6280,7 @@ function makeChart() {
     chartBitmap = e.data;
     w.terminate();
   };
-  w.postMessage([edge, worldCode, cold, dry, hill6]);
+  w.postMessage([edge, worldCode, cold, dry, hill6, area8]);
 }
 function echo5(f) {
   let d = ctx.createDelay(),
@@ -6193,16 +6525,6 @@ function buildEnvironment() {
     );
     world.add(rain);
   }
-  for (let { g } of forest)
-    g.material.onBeforeCompile = (sh) => {
-      sh.uniforms.wind = wind;
-      sh.vertexShader =
-        "uniform float wind;\n" +
-        sh.vertexShader.replace(
-          "#include <begin_vertex>",
-          "#include <begin_vertex>\n transformed.x+=.022*uv.y*sin(wind+instanceMatrix[3].x);",
-        );
-    };
 }
 function draw5(dt) {
   wind.value = elapsed * 1.33;
@@ -6253,11 +6575,12 @@ function draw5(dt) {
 function uniform(mat) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.fabric6 = fabric6;
+    sh.uniforms.kit7 = sway7;
     sh.vertexShader =
-      "varying vec3 clothPos;\n" +
+      "uniform float kit7;varying vec3 clothPos;\n" +
       sh.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\n clothPos=position;",
+        "#include <begin_vertex>\n clothPos=position; transformed.z+=.009*sin(kit7*4.+position.x)*smoothstep(.18,.34,-position.z)*smoothstep(.85,1.18,position.y);",
       );
     sh.fragmentShader =
       "uniform vec3 fabric6;varying vec3 clothPos;\n" +
@@ -6318,7 +6641,11 @@ function sound5() {
     0.19,
   );
   engineSound.osc.frequency.setTargetAtTime(
-    u ? 34 + u.speed5 * 7 : 26,
+    u
+      ? (u.tank ? 25 : 32) +
+          (u.origin8 || 0) * 0.72 +
+          (u.speed5 || 0) * (u.tank ? 4 : 7)
+      : 26,
     ctx.currentTime,
     0.09,
   );
@@ -6470,7 +6797,8 @@ function fieldFrame(dt) {
         u.kit.rotation.y = u.body.rotation.y;
       }
     }
-  if ($i("fps") === 0) {
+  mobileScale(dt);
+  if (!mobileDevice && $i("fps") === 0) {
     perfTime += dt;
     lowFrames += dt > 0.041 ? 1 : -0.3;
     lowFrames = Math.max(0, lowFrames);
@@ -6538,7 +6866,7 @@ function cockpit() {
 function savePersistent() {
   if (!demo && state !== "menu")
     try {
-      localStorage.setItem("iron6auto", JSON.stringify(snapshot()));
+      localStorage.setItem("iron8auto", JSON.stringify(snapshot()));
     } catch {}
 }
 window.addEventListener("pagehide", savePersistent);

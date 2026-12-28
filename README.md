@@ -1,15 +1,52 @@
-# IRON SECTOR V6 — Open Warfare
+# IRON SECTOR V8 — Open Warfare
+
+## İlk kurulum
+
+ZIP içeriğini deponun köküne çıkarın. GitHub Pages için index.html ile modeller, betikler ve sesler aynı dizinde kalmalı. Eski kayıtların üzerine yazılmaz. Yerelde HTTP sunucusundan çalıştırın. Çevrimdışı açmak için ilk yüklemede önbelleğin tamamlanmasına izin verin.
+
+## V8 kısa tur
+
+1. **Yeni dünya** rastgele bir Türkiye profiliyle açılır. Harita profili, su, orman ve yerleşim ayarlarını değiştirin. Yeni dünya kodu seçili profili korur. Rastgele coğrafya farklı profilleri de seçebilir. Dünya editörü boş sahadan başlar.
+2. **Taraflar** adımında iki ülkeyi, dönemi ve yerli ya da serbest envanteri seçin. Dönemler oyun dengesine göre yaklaşık sınıflandırılmıştır. Yakın gelecek modelleri konsept olarak işaretlenir. Hazırlık başladığında ateş kapalıdır.
+3. **Fabrika simgesi** sağ üsttedir. Atölye çalışırken ürün seçip maliyet ve süreyi kontrol edin. Serbest envanter ithalatı açar. Birden çok sipariş aynı anda işlenebilir. Kara ürünleri atölye yanından yola çıkar. Gemi için deniz gerekir. Üretilen hava ve deniz araçlarını panelden kamera ile takip edebilirsiniz. Geçit düzeni seçeneği birlikleri iki kol hâlinde yürütür.
+4. **Dünya → Bölgelere git** ile o sahadaki yerleri gezin. Kesit menüsünden metro, otopark, bodrum, kanalizasyon, mağara veya maden seçin. Geçit kur / geçidi kullan ile iki açık zemin noktası belirleyin. Seçili piyade girişin 5 m yakınındayken aynı düğme geçişi başlatır. Her sahada tek bağlantı vardır. Örnek kesit görünümü kayıtlı bağlantıyı değiştirmez.
+5. **Kamera** panelinde omuz, helikopter kapısı, muhabir ve serbest uçuş ek seçeneklerdir. Serbest uçuşta iki parmakla yüksekliği değiştirin. Yeni kamera modundan çıkmak için ekrandaki dönüş düğmesine dokunun.
+6. **Envanter galerisi** içinde ülke ve ürün seçin. Modeli sürükleyerek döndürün. Otomatik dönüşü ve yakınlığı panelden ayarlayın.
+7. **Ayarlar** içinden FPS sayacı, pil tasarrufu ve titreşimi değiştirebilirsiniz. Titreşim ve tam ekran desteği tarayıcıya bağlıdır.
+
+## Haritalar ve kapsam
+
+- 12 Türkiye profili İstanbul, Ankara, Sakarya Ovası, Konya Ovası, Kapadokya, Erzurum, Trabzon, İzmir, Çanakkale, Şanlıurfa, Bursa ve Antalya'dan esinlenir. 12 başka tema ve özel dünya ile toplam 25 profil bulunur. Haritalar kurgusaldır. Bazı merkezler, meydanlar, yollar ve pistler ortak yerleşim kullanır.
+- 20 km seçeneği 20 × 20 km sahadır. Büyük alanlarda dış bölgeler seyrektir. Kamera çevresindeki küçük ayrıntılar 128 metrelik bölümler hâlinde yenilenir. Uzak askerlerin animasyon işlemleri azaltılır. Tüm simülasyon ve dünya verileri bölgelere ayrılmamıştır. Telefonlarda önce 1 veya 2 km ile Standart ya da Ekonomik önerilir.
+- On ülkenin galerisinde 42 ürün vardır. Benzer araçlar ve silahlar ortak, stilize sınıf modelleri kullanır. Renk, işaret, personel adı ve bazı gövde ayrıntıları değişir. Bazı bayraklar stilizedir. Oyun gerçek araç verisi, eksiksiz ülke envanteri veya resmî hizmet bilgisi sağlamaz.
+- Siparişle eklenen uçaklar ve gemiler görsel devriyedir. Başlangıç filosunun ayrı kalkış, ikmal ve uçuş sistemi vardır. Atölye kapıları ve personel molaları basit animasyonlardır. Yeni dekor binalarına girilemez. Geçişler ve çevresel hasar seçili nesnelerde işler. Yağış, birikinti, yangın, kar, kaya düşmesi ve devrilmiş ağaçlar basitleştirilmiştir.
+- Ayrı ülke dublajları, karakter ses paketleri, her modele özel motor kayıtları, ayrıntılı kabinler, gerçek sel ve zemin akışı bu sürümde bulunmaz. Mevcut Türkçe anons desteği cihazın konuşma motorunu kullanır.
+
+## V8 ile başlarken
+
+- Yeni dünya → Dünya adımında araziyi ve ölçeği seçin. Toroslar, Akdeniz, Güneydoğu, Karadeniz, Doğu Anadolu ve Orta Doğu coğrafyaları bölgeden esinlenen kurmaca sahalardır. Dünya kodu yer şekillerini, ormanı ve yerleşim dağılımını etkiler. Nehir ve deniz açılıp kapatılabilir. Bazı yol ve pist konumları sabittir. Büyük haritalarda dış kesimler daha seyrektir.
+- Taraflar → Karma kuvvet ile hava filosunu açın. Otomatik devriye hazırlık bitene kadar bekler. Elle başlat seçeneğinde kontrol sizdedir. Sağdaki uçak simgesinden Kalkış veya İzle seçin. İzlerken sürükleyerek açı değiştirin, iki parmakla yaklaşın. Yere dön takipten çıkar.
+- Jetler karşılaştığında hava teması, hasar, pilotun paraşütle atlaması ve enkaz oluşumu simüle edilir. N2 nakliye uçağı inişte 80 ikmal ekler. Uçaklar belirlenmiş eğriler üzerinde uçar. Uçuş kumandası, tam aerodinamik ve hava trafik simülasyonu yoktur. Uçağın durumu kaydedilir. Kısa süreli izler ve havadaki atışlar yüklemede sıfırlanır.
+- Ayarlar → Manzara için telefonda önce Standart deneyin. Ekonomik, çim ve kaya miktarını azaltır. Gelişmiş yüzey detaylarını artırır. WebGL 2 ve desteklenen renk tamponlarında çevre ışığı, ekran uzayında temas gölgeleri ve egzoz dalgalanması ekler. Ayarı yeni dünya oluşturmadan önce seçin.
+- Yakındaki ayak ve diz hareketleri zemin farkına, araçların gövde hareketleri hız ve dönüşe tepki verir. Bunlar yaklaşık animasyonlardır. Uzak yapılar, kayalık giriş, tarım alanları ve pist tesisleri dekor amaçlıdır. Sınırın ötesindeki dağlar görsel arka plandır.
+
+## Mobil sürüm
+
+Aynı paket masaüstü ve dokunmatik cihazlarda çalışır. Telefon ve tablette menü ve saha yatay çalışır. Dikey konumda cihazı döndürme uyarısı görünür. Haritayı tek parmakla taşıyın, çift dokunarak yaklaşın, iki parmakla yakınlaştırın ve döndürün. Birim seçtikten sonra uzun basarak emir çarkını açın. Üç parmakla arayüzü gizleyin. Arka plana geçtiğinizde oyun duraklar.
+
+Mobilde Otomatik ayarı 30 FPS hedefler ve görüntü çözünürlüğünü yüke göre ayarlar. 30, 45 ve 60 FPS seçenekleri bulunur. Pil tasarrufu 24 FPS hedefler. Bunlar hedef değerlerdir. Akıcılık için Düşük, detay için Yüksek seçilebilir. Arazi ve gölge kalitesi değişikliklerinin tamamı dünya yeniden açıldığında uygulanır. V8 kendi kayıt yuvalarını kullanır. Eski V6 ve V7 dünyaları otomatik taşınmaz.
+
 
 ## GitHub Pages
 
 ZIP içeriğini açın. index.html, engine.js, modeller, sesler ve diğer dosyalar aynı seviyede olmalı. Depo ayarlarından Pages → Deploy from a branch → main → / (root) seçin. Proje alt dizininde de çalışır. Yerelde python3 -m http.server 8000 ile deneyebilirsiniz. WebGL ve WebAssembly gerekir. İlk yüklemede tüm verilerin inmesini bekleyin. Destekleyen tarayıcılarda çevrimdışı önbellek ve ana ekrana ekleme vardır.
 
-## V6 hızlı rehber
+## V8 hızlı rehber
 
 - Yeni dünya → Dünya, Atmosfer, Taraflar, Simülasyon. Yeni kod her seferinde üretilir. Yeniden oluşturmak için aynı kodu, coğrafyayı, yoğunlukları ve taraf düzenini kullanın. Önizleme ayar değişiminden sonra yenilenir. İlk kurulumda ses için ekrana dokunun.
-- Sol üstte durum ve Akış, ortada tarih ve Hazırım, sağ üstte ses, hız, üs ve duraklatma bulunur. Alt soldaki haritayla gezin, alttan birlik seçin. Sağdaki simgeler dünya, kamera, harita ve emirleri açar. Uzun basış seçime göre emir çarkını açar.
+- Sol üstte durum ve Akış, ortada tarih ve Hazırım, sağ üstte ses, hız, üs ve duraklatma bulunur. Alt soldaki haritayla gezin, alttan birlik seçin. Sağdaki simgeler dünya, kamera, harita, hava filosu ve emirleri açar. Uzun basış seçime göre emir çarkını açar.
 - Çift dokunarak yaklaşın. İki parmakla büyütün, döndürün veya eğin. Üç parmak arayüzü gizler. Normal uzaklaşma 3B kalır. Taktik haritaya geçmek için harita düğmesine basın.
-- Kayıtlı dünyalar, üç yuva ve bir otomatik kayıt içerir. İlk otomatik kayıt 60 oyun saniyesinden sonra veya sayfadan ayrılırken alınır. Kayıtlar tarayıcıya ve site adresine bağlıdır. V5 kayıt yuvaları ayrı tutulur. Eski haritaların V6 ile uyumu garanti edilmez.
+- Kayıtlı dünyalar, üç yuva ve bir otomatik kayıt içerir. İlk otomatik kayıt 60 oyun saniyesinden sonra veya sayfadan ayrılırken alınır. Kayıtlar tarayıcıya ve site adresine bağlıdır. V8 kendi yuvalarını kullanır.
 - Dünya editörü boş harita ve inşa kontrolüyle başlar. Normal çatışma isterseniz son adımda komuta biçimini değiştirin. Dünya panelinden deprem, elektrik kesintisi, onarım, bakım ve birim çıkarma işlemleri yapılır. Binaya giren ekiple Masayı çevir komutu korumayı artırır. Tamamen çöken yapılar otomatik onarılmaz.
 - Birlik özelleştirme tüm personele ortak görsel tercihler uygular. Sigara ve uzuv kaybı başlangıçta kapalıdır. Uzuv kaybı durum kaydı, hareket cezası ve basitleştirilmiş iskelet değişimi kullanır. Parmaklar tek tek modellenmemiştir. Dostluk moral etkisi, yaş ve emeklilik oyun takvimine bağlıdır. Emeklilik 55 yaşında pasif duruma geçiştir.
 - Fotoğraf modunda zamanı durdurun, bakış açısını ve pozlamayı ayarlayın, yatay, dikey veya kare JPG kaydedin. Bulanıklık tüm kareye uygulanır. Çözünürlük ekranla sınırlıdır.
@@ -26,9 +63,9 @@ Karma kuvvet ile başlayın. Hazırlık varsayılan olarak süresizdir. İki tar
 - M veya Kamera → Tüm harita, uzak görünümü açar. Burada boş bir yere dokununca o noktaya yakınlaşırsınız. Mini harita kamera konumunu değiştirir. F serbest kameraya döner. Asker gözünde ve kokpitte sürükleyerek bakın.
 - Kamera rotası için farklı açılarda en az iki kez Kare ekle düğmesini kullanın. Rotayı oynat ile izleyin. H arayüzü gizler. Dokunma ile geri açın. Boşluk veya Esc duraklatır.
 
-## V6 kapsamı ve sınırlar
+## V8 kapsamı ve sınırlar
 
-1. Hazırlık ve kurulum. 1, 2, 4, 8 km kare sahalar, iki taraf, ad, renk, arma, üç konuşlanma bölgesi ve birim sayıları. Taraf başına ilk 55 birim alınır. Toplam 110 kayıt sınırına kayıplar da dahildir.
+1. Hazırlık ve kurulum. 1, 2, 4, 8, 10 ve 20 km kare sahalar, iki taraf, ad, renk, arma, üç konuşlanma bölgesi ve birim sayıları. Taraf başına ilk 55 birim alınır. Toplam 110 kayıt sınırına kayıplar da dahildir.
 2. Grafikler. Özgün iskeletli GLB askerler, kamuflaj, kask, telsiz, çanta, ekipman, gölgeler ve çevre dokuları. Görseller stilize 3B düzeyindedir.
 3. Personel. Yürüme, çömelme, sürünme, moral, yorgunluk, teslim, yaralanma ve eklem kısıtlı düşme. Kan kapatılabilir.
 4. Araçlar. Tank, zırhlı, kamyon, pickup, ambulans, helikopter, çekici ve iş makinesi. Üs / Birlik menüsüyle eklenir. Hareket, dönme, eğim ve süspansiyon yaklaşık modellerdir. Asker binişleri kısa durum geçişleridir.
@@ -39,7 +76,7 @@ Karma kuvvet ile başlayın. Hazırlık varsayılan olarak süresizdir. İki tar
 9. Ses. Özgün silah, patlama ve helikopter kayıtlarıyla sentezlenen adım, rüzgâr, yağış ve motor sesi. Türkçe anonslar cihazın desteklediği seslere bağlıdır.
 10. Komuta. Uzun basarak dairesel menüyü açın. Emirler → Seç veya Shift ile alan seçin. Ctrl ve 1–5 grubunuzu saklar. Shift ve aynı numara grubu çağırır. Rota ile parmağınızı kaldırmadan yol çizin.
 11. Kamera. Serbest, drone, asker, araç, sinematik ve kokpit görünümü. Kokpit göstergeli sürücü bakışıdır. Tam araç içi modeli bulunmaz. Gece ve termal görüntü filtreleri duraklatma menüsündedir.
-12. Süreklilik. Üç yerel yuva ve ayrı otomatik kayıt. Başlangıçta yuva seçin. Duraklat → Dünyayı kaydet. Üs / Birlik → Sahayı indir ile JSON yedeği alın. Yalnızca kendi V6 kayıtlarınızı açın. Uçuş hâlindeki mermiler, hareketli parçalar, tüm izler ve animasyon anları korunmaz. Kapalıyken oyun süresi geçmez.
+12. Süreklilik. Üç yerel yuva ve ayrı otomatik kayıt. Başlangıçta yuva seçin. Duraklat → Dünyayı kaydet. Üs / Birlik → Sahayı indir ile JSON yedeği alın. Yalnızca kendi V8 kayıtlarınızı açın. Uçuş hâlindeki mermiler, hareketli parçalar, tüm izler ve animasyon anları korunmaz. Kapalıyken oyun süresi geçmez.
 13. Birim dosyası. Birim adına dokunarak yaş, rütbe, tecrübe, beceri, durum ve son hasarları görün. Fotoğraf, madalya ve ayrıntılı biyografi yoktur.
 14. Sağlık. Yakın yaralıya İple çek emri verin. Öncesinde Tahliye tercihini etkinleştirirseniz taşıma ve hastanede tedavi uygulanır. Ambulans da yakın yaralıya yardım eder. Hastane başına altı yatak. Ayrı ameliyat ve iki kişilik sedye koreografisi yoktur.
 15. Doğa. Mevsim ve yağış, gün döngüsü, bitki hareketi, kar tonu ve su seviyesinde değişim. Heyelan ve gerçek sel akışı modellenmez.

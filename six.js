@@ -69,8 +69,11 @@ for (let [id, n, a] of [
   [
     "biome",
     "Coğrafya",
-    "Karma|Toroslar|Akdeniz|Bozkır|Karlı dağlar|Şehir|Sanayi",
+    "Karma|Toroslar|Akdeniz|Bozkır|Karlı dağlar|Şehir|Sanayi|Güneydoğu|Karadeniz|Doğu Anadolu|Orta Doğu",
   ],
+  ["airPlan", "Hava filosu", "Jetler ve nakliye|Sadece jetler|Kapalı"],
+  ["aerialAI", "Hava devriyesi", "Otomatik|Elle başlat"],
+  ["landscape", "Manzara", "Standart|Gelişmiş|Ekonomik"],
   ["forest6", "Orman %", 65],
   ["hills6", "Dağ yüksekliği %", 60],
   ["towns6", "Yerleşim %", 58],
@@ -128,6 +131,7 @@ for (let [id, n, a] of [
   );
 const own6 = ["skin6", "kit6", "cap6", "face6", "body6", "tall6", "gear6"],
   prefs6 = [
+    "landscape",
     "quality",
     "fps",
     "profile6",
@@ -159,7 +163,7 @@ const pages6 = [
     "density6",
   ],
   ["season", "weather", "date6", "hour6", "cycle", "climate", "time6"],
-  ["side", "preset"],
+  ["side", "preset", "airPlan", "aerialAI"],
   [
     "control",
     "prepTime",
@@ -195,10 +199,19 @@ const read6 = (k) => {
     return null;
   }
 };
-apply6(read6("prefs6"));
+if (mobileDevice) {
+  document.documentElement.classList.add("touch6");
+  $("fps").options[0].text = "Otomatik · 30 FPS";
+  if (
+    (navigator.deviceMemory || 6) <= 3 ||
+    (navigator.hardwareConcurrency || 6) <= 4
+  )
+    $("quality").selectedIndex = 2;
+}
+apply6(read6("prefs8"));
 apply6(read6("outfit6"));
 function last6() {
-  return ["iron6auto", "IS6slot0", "IS6slot1", "IS6slot2"]
+  return ["iron8auto", "IS8slot0", "IS8slot1", "IS8slot2"]
     .map(read6)
     .filter(Boolean)
     .sort((a, b) => b.when - a.when)[0];
@@ -219,7 +232,7 @@ function loading6(txt) {
   front.className = "loading";
   let b = el6("nav", null, front);
   b.innerHTML =
-    '<div class="micro tag">OPEN WARFARE　 /　 06</div><div class="brand">IRON <i>SECTOR</i></div><div class="loadingbar"></div><p id="stage6"></p>';
+    '<div class="micro tag">OPEN WARFARE　 /　 V8</div><div class="brand">IRON <i>SECTOR</i></div><div class="loadingbar"></div><p id="stage6"></p>';
   $("stage6").textContent = txt;
 }
 loading6("Modeller ve fizik motoru yükleniyor…");
@@ -262,7 +275,7 @@ function main6() {
   frozen = false;
   let n = el6("nav", null, front);
   n.innerHTML =
-    '<div class="tag micro">OPEN WARFARE　 /　 V6</div><div class="brand">IRON <i>SECTOR</i></div><div class="sub">SERBEST SİMÜLASYON</div>';
+    '<div class="tag micro">OPEN WARFARE　 /　 V8</div><div class="brand">IRON <i>SECTOR</i></div><div class="sub">SERBEST SİMÜLASYON</div>';
   let d = last6();
   let b = btn6(n, "continue6", "Devam et", () => launch6(d), "play");
   b.disabled = !d;
@@ -270,6 +283,7 @@ function main6() {
   (d ? b : a).className = "primary";
   btn6(n, "saves6", "Kayıtlı dünyalar", () => saves6(main6), "save");
   btn6(n, "editor6", "Dünya editörü", () => new6(true), "map");
+  btn6(n, "catalog8", "Envanter galerisi", gallery8, "person");
   btn6(n, "outfit6", "Birlik özelleştirme", () => outfit6(main6), "person");
   btn6(n, "settings6", "Ayarlar", () => settings6(main6), "settings");
   btn6(
@@ -278,7 +292,7 @@ function main6() {
     "Hakkında",
     () => {
       let h = sheet6("Iron Sector", main6);
-      el6("p", null, h, "Open Warfare / V6 · Can Dolu");
+      el6("p", null, h, "Open Warfare / V8 · Can Dolu");
       el6(
         "p",
         null,
@@ -294,7 +308,7 @@ function main6() {
     },
     "info",
   );
-  el6("footer", null, front, "CAN DOLU   /   06.0").className = "micro";
+  el6("footer", null, front, "CAN DOLU   /   08.0").className = "micro";
   if (loaded6) {
     demoView6();
     style6();
@@ -306,6 +320,10 @@ function random6() {
 function new6(edit) {
   editor6 = edit;
   random6();
+  if (!edit) {
+    $("place8").selectedIndex = 1 + (num6("seed5") % 12);
+    $("place8").dispatchEvent(new Event("change"));
+  }
   $("preset").selectedIndex = edit ? 2 : 0;
   $("control").selectedIndex = edit ? 4 : 0;
   wizard6(0);
@@ -325,7 +343,14 @@ function wizard6(i) {
     btn6(steps, null, t, () => wizard6(j)).classList.toggle("on", i === j),
   );
   grid6(h, pages6[i]);
+  wizard8(i, h);
   if (i === 0) {
+    btn6(h, "shuffle8", "Rastgele coğrafya", () => {
+      random6();
+      $("place8").selectedIndex = 1 + (num6("seed5") % (zones8.length - 1));
+      $("place8").dispatchEvent(new Event("change", { bubbles: true }));
+      preview6();
+    });
     btn6(h, "random6", "↻  Yeni dünya kodu", () => {
       random6();
       preview6();
@@ -371,10 +396,10 @@ function wizard6(i) {
 function saves6(back) {
   let h = sheet6("Kayıtlı dünyalar", back);
   for (let [i, k] of [
-    "iron6auto",
-    "IS6slot0",
-    "IS6slot1",
-    "IS6slot2",
+    "iron8auto",
+    "IS8slot0",
+    "IS8slot1",
+    "IS8slot2",
   ].entries()) {
     let d = read6(k);
     let b = btn6(
@@ -419,7 +444,18 @@ function settings6(back, tab = "Ayarlar") {
     tab === "Ses"
       ? ["volume6"]
       : tab === "Grafikler"
-        ? ["quality", "fps", "profile6", "lens", "drops6", "glare6", "motion6"]
+        ? [
+            "battery8",
+            "showfps8",
+            "landscape",
+            "quality",
+            "fps",
+            "profile6",
+            "lens",
+            "drops6",
+            "glare6",
+            "motion6",
+          ]
         : prefs6,
   );
   if (tab !== "Grafikler") {
@@ -428,7 +464,7 @@ function settings6(back, tab = "Ayarlar") {
   }
   foot6(h, "Uygula", () => {
     try {
-      localStorage.setItem("prefs6", JSON.stringify(config6(prefs6)));
+      localStorage.setItem("prefs8", JSON.stringify(config6(prefs6)));
     } catch {}
     style6();
     resize();
@@ -547,28 +583,32 @@ function demoView6() {
 function preview6() {
   clearTimeout(debounce6);
   if ($("pvStatus")) $("pvStatus").textContent = "3B arazi hesaplanıyor…";
-  debounce6 = setTimeout(() => {
-    if (!demo) return;
-    setup();
-    style6();
-    $("ui").hidden = true;
-    front.hidden = false;
-    angle = 0.62;
-    tilt = 0.82;
-    if (shown6 === "wizard" && step6 < 2) {
-      focus.set(0, 0, 0);
-      span = zoomTarget = edge * 1.24;
-    } else if (shown6 === "main") demoView6();
-    if ($("pvStatus"))
-      $("pvStatus").textContent =
-        "IS-" +
-        worldCode +
-        " · " +
-        (edge * 2) / 1000 +
-        " km · " +
-        houses.length +
-        " yapı";
-  }, 250);
+  debounce6 = setTimeout(
+    () => {
+      if (!demo) return;
+      setup();
+      style6();
+      $("ui").hidden = true;
+      front.hidden = false;
+      angle = 0.62;
+      tilt = 0.82;
+      if (shown6 === "wizard" && step6 < 2) {
+        focus.set(-143, 0, -219);
+        tilt = 0.54;
+        span = zoomTarget = 116;
+      } else if (shown6 === "main") demoView6();
+      if ($("pvStatus"))
+        $("pvStatus").textContent =
+          "IS-" +
+          worldCode +
+          " · " +
+          (edge * 2) / 1000 +
+          " km · " +
+          houses.length +
+          " yapı";
+    },
+    mobileDevice ? 520 : 250,
+  );
 }
 function start6() {
   random6();
@@ -613,23 +653,39 @@ function layout6(d) {
   randomWorld6 = () =>
     (key = (Math.imul(key, 1664525) + 1013904223) >>> 0) / 4294967296;
   let i = $i("biome");
-  hill6 = num6("hills6") * 0.021 * [1, 2.1, 1.2, 0.45, 1.8, 0.28, 0.42][i];
-  wood6 = (num6("forest6") / 75) * [1, 1.15, 0.93, 0.32, 1, 0.44, 0.3][i];
+  hill6 =
+    num6("hills6") *
+    0.021 *
+    [1, 2.1, 1.2, 0.45, 1.8, 0.28, 0.42, 0.96, 1.9, 1.24, 0.55][i];
+  wood6 =
+    (num6("forest6") / 75) *
+    [1, 1.15, 0.93, 0.32, 1, 0.44, 0.3, 0.39, 1.24, 0.47, 0.18][i];
+  geography8();
   outage6 = d?.outage6 || 0;
   reportTime6 = 0;
   clockStart6 =
     Date.parse($("date6").value + "T" + $("hour6").value) || Date.now();
   settlements6 = [];
   let n = Math.round(
-    ((Math.min(25, edge / 70) * num6("towns6")) / 60) * (i > 4 ? 1.55 : 1),
+    ((Math.min(25, edge / 70) * num6("towns6")) / 60) *
+      ([5, 6].includes(i) ? 1.55 : 1),
   );
+  n =
+    clamp(Math.floor(num6("townCount8") || 0), 0, 32) ||
+    Math.round(n * area8.density);
   for (let j = 0; j < n * 8 && settlements6.length < n; j++) {
     let x = (randomWorld6() - 0.5) * (edge * 2 - 130),
-      z = (Math.floor(randomWorld6() * 3) - 1) * 200;
+      z =
+        (Math.floor(randomWorld6() * (2 * Math.floor((edge - 45) / 200) + 1)) -
+          Math.floor((edge - 45) / 200)) *
+        200;
     if (
       Math.abs(x) < 105 ||
+      (z === -200 && Math.abs(x) < 300) ||
+      (area8.sea && z > area8.coast - 35) ||
+      (area8.channels === 2 && Math.abs(x - area8.side) < 36) ||
       Math.abs(x) > base - 80 ||
-      (z === 200 && x < 0 && x > -300) ||
+      (z === 200 && Math.abs(x) < 300) ||
       settlements6.some((a) => Math.hypot(a.x - x, a.z - z) < 73)
     )
       continue;
@@ -653,17 +709,22 @@ function settle6() {
 }
 function land6() {
   skyBuild6();
-  let n = Math.min(360, Math.floor(edge * 0.45)),
-    geo = new T.PlaneGeometry(edge * 2, edge * 2, n, n).rotateX(-PI / 2),
+  let n = Math.min(
+      mobileDevice ? [112, 152, 192, 252][mobileTier()] : 360,
+      Math.floor(edge * 0.45),
+    ),
+    geo = new T.PlaneGeometry(edge * 2, edge * 2, n + 80, n + 80).rotateX(
+      -PI / 2,
+    ),
     p = geo.attributes.position,
     c = new Float32Array(p.count * 3);
-  let baseColor = new T.Color(cold ? 0xbdc6bf : dry ? 0xa78856 : 0x737345),
+  let baseColor = new T.Color(palette7()),
     rock = new T.Color(cold ? 0xe4e6df : 0x8c8573);
   for (let j = 0; j < p.count; j++) {
-    let x = p.getX(j),
-      z = p.getZ(j),
-      y = natural(x, z);
-    p.setY(j, y - 0.27);
+    let x = extend7(p.getX(j), n),
+      z = extend7(p.getZ(j), n),
+      y = height7(x, z);
+    p.setXYZ(j, x, y - 0.22, z);
     baseColor
       .clone()
       .lerp(rock, clamp(y / 36, 0, 1))
@@ -709,31 +770,51 @@ function land6() {
     ob.updateMatrix();
     m.setMatrixAt(i, ob.matrix);
   }
-  let k = Math.floor(($i("quality") === 2 ? 2100 : 5400) * wood6);
+  let k = Math.floor(
+    (mobileDevice
+      ? [1200, 2200, 3400, 4800][mobileTier()]
+      : $i("quality") === 2
+        ? 2100
+        : 5400) * wood6,
+  );
   forest6 = inst(
-    new T.ConeGeometry(0.5, 1, 5),
+    new T.PlaneGeometry(1, 1),
     cold ? 0x6c8373 : dry ? 0x676233 : 0x364725,
     k,
   );
+  forest6.material.dispose();
+  forest6.material = forest[cold ? 3 : 0].g.material.clone();
+  forest6.material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      "#include <project_vertex>",
+      `
+  vec4 mid=modelViewMatrix*instanceMatrix[3];
+  mid.xy+=position.xy*vec2(length(instanceMatrix[0].xyz)*1.39,length(instanceMatrix[1].xyz));
+  vec4 mvPosition=mid;
+  gl_Position=projectionMatrix*mid;`,
+    );
+  };
   for (let j = 0; j < k; ) {
-    let x = (randomWorld6() * 2 - 1) * edge,
-      z = (randomWorld6() * 2 - 1) * edge;
+    let x = (randomWorld6() * 2 - 1) * edge * 1.34,
+      z = (randomWorld6() * 2 - 1) * edge * 1.34;
     for (let t = 0; t < 17 && j < k; t++) {
       let a = x + randomWorld6() * 54 - 27,
         b = z + randomWorld6() * 54 - 27,
         h = 4 + randomWorld6() * 9;
       if (
+        exclude7(a, b) ||
         Math.abs(a) < 12 ||
         Math.abs(wrap(b)) < 12 ||
-        Math.abs(a) > edge ||
-        Math.abs(b) > edge
+        (area8.sea && b > edge) ||
+        inside(a, b, 1) ||
+        (Math.abs(Math.abs(a) - base) < 43 && Math.abs(b) < 39)
       )
         continue;
       place(
         forest6,
         j++,
         a,
-        natural(a, b) + h * 0.4,
+        height7(a, b) + h * 0.42,
         b,
         h * 0.54,
         h,
@@ -742,13 +823,13 @@ function land6() {
       );
     }
   }
-  proxies6 = inst(new T.BoxGeometry(), 0xcabea5, houses.length);
+  proxies6 = inst(new T.BoxGeometry(), 0xaca592, houses.length);
   houses.forEach((b, i) =>
     place(proxies6, i, b.x, b.h * 0.5, b.z, b.w, b.h, b.d),
   );
   roofs6 = inst(
     new T.ConeGeometry(0.71, 1, 4).rotateY(PI / 4),
-    cold ? 0xbbc2bd : 0x964f32,
+    cold ? 0xbbc2bd : 0x704436,
     houses.length,
   );
   let road = inst(
@@ -796,6 +877,7 @@ function viewSix(dt) {
     menuTime += dt;
     angle = (current ? -1.05 : 0.97) + 0.32 * Math.sin(menuTime * 0.114);
     tilt = 0.3 + 0.07 * Math.sin(menuTime * 0.18);
+    menu8(dt);
   }
   if (newStart > 0) {
     newStart -= dt;
@@ -813,14 +895,15 @@ function viewSix(dt) {
     $("feed6").title = journal.slice(0, 4).join("\n");
   }
 }
+const lodMatrix = new T.Matrix4();
 function renderSix(dt) {
   arc6.value.set(tx, tz, landMesh.visible ? 99 : 0);
-  roofs6.visible = proxies6.visible = span > 32;
-  forest6.visible = span > 85;
+  roofs6.visible = proxies6.visible = span > 32 || tilt < 0.55;
+  forest6.visible = span > 60 || tilt < 0.55;
   if (proxies6.visible)
     houses.forEach((b, i) => {
       if (i >= proxies6.count) return;
-      let a = new T.Matrix4().makeScale(
+      let a = lodMatrix.makeScale(
         b.root.visible ? 0 : b.w,
         b.hp ? b.h : 0.35,
         b.d,
@@ -836,9 +919,7 @@ function renderSix(dt) {
   for (let i = 0; i < 12; i++) {
     let t = elapsed * 0.16 + i * 0.11;
     for (let s of [-1, 1]) {
-      let m = new T.Matrix4().makeRotationZ(
-        s * 0.6 * Math.sin(9 * elapsed + i),
-      );
+      let m = lodMatrix.makeRotationZ(s * 0.6 * Math.sin(9 * elapsed + i));
       m.scale(V(0.46, 0.055, 0.13));
       m.setPosition(
         home(current) + 34 * Math.sin(t) + s * 0.2,
@@ -891,6 +972,7 @@ function dress6(u) {
     b.add(o);
     return o;
   }
+  identity8(u, gear);
   let head = j.Head,
     cap = $i("cap6");
   gear(
