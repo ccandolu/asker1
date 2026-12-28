@@ -97,6 +97,7 @@ const geos = [
   col = new T.Color(),
   batches = geos.map(() => []);
 function block(x, y, z, w, h, d, c, rx = 0, ry = 0, rz = 0, g = 0) {
+  if(h>=1.15&&Math.abs(y-h*.5)<1.25&&w<=28&&d<=30&&w>=.14&&d>=.14&&Math.abs(rx)<.08&&Math.abs(rz)<.08)prop9(x,z,w,d,ry);
   obj.position.set(x, y, z);
   obj.scale.set(w, h, d);
   obj.rotation.set(rx, ry, rz, "YXZ");
@@ -644,7 +645,7 @@ function route(u, x, z) {
     x = area8.side + (x < area8.side ? -1 : 1) * (area8.width + 1);
   if (prep && $i("preset") < 3) x = u.team ? Math.max(x, 0) : Math.min(0, x);
   let path = [],
-    pad = u.car ? 2 : 0.54;
+    pad = u.car ? 3.05 : 0.54;
   function leg(a, b) {
     let xx = path.at(-1)?.[0] ?? u.x,
       zz = path.at(-1)?.[1] ?? u.z;
@@ -719,7 +720,7 @@ function route(u, x, z) {
     leg(x, z);
   }
   u.goal = path.at(-1);
-  u.path = path.reverse();
+  u.path = path.reverse();u.replan9=0;
 }
 
 let units = [],
@@ -1155,11 +1156,13 @@ function spawn(team, kind, x, z, id, model8, origin8) {
     if (kind < 7) detail(u);
     finishVehicle(u);
     fit8(u);
+    trim9(u);
     u.body.traverse((m) => {
       if (m.geometry === geos[0] && Math.min(...m.scale.toArray()) > 0.21)
         m.geometry = geos[5];
     });
   }
+  if(car&&blocked9(u.x,u.z,2.68))clearSpawn9(u);
   return u;
 }
 function living(i = 5, team = current) {
@@ -1557,6 +1560,10 @@ function grove() {
     });
     let count = Math.round((dry ? 48 : 165) * ($i("quality") === 3 ? 1.45 : 1)),
       g = new T.InstancedMesh(new T.PlaneGeometry(1, 1), m, count * 6);
+    m.onBeforeCompile=(s)=>{
+      s.uniforms.wind9=sway7;
+      s.vertexShader="uniform float wind9;\n"+s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed.x+=.012*pow(position.y+.5,2.)*sin(wind9*1.64+instanceMatrix[3].x*.46+instanceMatrix[3].z*.19);");
+    };
     g.castShadow = g.receiveShadow = true;
     forest.push({ g, i, count });
     world.add(g);
@@ -1572,9 +1579,10 @@ function drawMobileHouses() {
   for (const bucket of mobileHouses.values()) bucket.count = 0;
   for (const b of houses) {
     if (!b.root.visible) continue;
+    let cut9=!under&&span<35&&cam.position.y<b.h+.6&&Math.abs(cam.position.x-b.x)<b.w/2+.3&&Math.abs(cam.position.z-b.z)<b.d/2+.3;
     b.root.updateMatrixWorld(true);
     b.root.traverseVisible((o) => {
-      if (!o.userData.structure) return;
+      if (!o.userData.structure || (cut9&&o.matrixWorld.elements[13]>cam.position.y-.15)) return;
       const mat = o.material,
         key = mat.map || (mat.emissive.getHex() !== 0 ? "glass" : "plain");
       let mesh = mobileHouses.get(key);
@@ -1704,6 +1712,10 @@ function building(x, z, w, d, h) {
       for (let j = 0; j < 6; j++)
         cube(roof, concrete, 0, h + j * d * 0.035, 0, w, 0.26, d * (1 - j / 6));
   }
+  if((Math.round(x+z)&1)===0){
+   cube(roof,trim,-w*.28,h+1.4,0,.064,2.8,.064);
+   for(let j=0;j<3;j++)cube(roof,trim,-w*.28,h+2.25+j*.22,0,.78+j*.15,.045,.042);
+  }
   cube(roof, stone, w * 0.27, h + 1, -0.83, 0.83, 2.98, 0.84);
   cube(roof, trim, w * 0.27, h + 2.48, -0.83, 0.97, 0.17, 0.97);
   for (let i = 0; i < 4; i++) {
@@ -1734,6 +1746,10 @@ function building(x, z, w, d, h) {
           b.door = cube(m, trim, 0, 1.14, 0.18, 1.29, 2.29, 0.12);
           cube(m, stone, 0, 0.15, 0.46, 1.65, 0.3, 0.75);
           continue;
+        }
+        if(i===0&&j===0&&y<2){
+          cube(m,stone,0,2.73,.42,1.04,.51,.48);
+          for(let k=-1;k<=1;k++)cube(m,trim,0,2.73+k*.103,.67,.76,.043,.02);
         }
         cube(m, glass, 0, y, 0.155, 1.12, 1.38, 0.05);
         cube(m, stone, 0, y - 0.68, 0.2, 1.31, 0.1, 0.19);
@@ -1779,7 +1795,7 @@ function damage(b, amount, x, z, quiet = false) {
         pick([0x7f6f5f, 0x594737, 0xa99476]),
         2,
       );
-      a.rotation.set(r(), r(), r());
+      (b.rubble9??=[]).push(a);a.rotation.set(r(), r(), r());
     }
   }
   if (b.hp < 65) b.roof.visible = false;
@@ -1797,7 +1813,7 @@ function damage(b, amount, x, z, quiet = false) {
         pick([0x696154, 0x574133, 0x867563]),
         2,
       );
-      a.rotation.set(r(), r(), r());
+      (b.rubble9??=[]).push(a);a.rotation.set(r(), r(), r());
     }
     if (!quiet) {
       cloud(b.x, 1, b.z, 5, "dust");
@@ -2540,7 +2556,7 @@ function fx(dt) {
           (covered(v) ? 0.38 : v.stop ? 0.77 : 1) *
           (v.heavy && !u.heavy ? 0.52 : 1) *
           (v.garrison?.hp ? (v.garrison.barricade ? 0.4 : 0.54) : 1);
-        hurt(v, dmg, u);
+        hurt(v, dmg * scale9(), u);
         if (u.tank) blast(pos.x, pos.z, 0.8, v);
       }
       if (!v.groundShot) {
@@ -2564,7 +2580,7 @@ function fx(dt) {
 }
 function order(u, x, z) {
   if (u.trip || u.aboard || u.towed || u.evac) return;
-  u.retreat = false;
+  u.roam9=false;u.manual9=true;u.rest9=0;u.shift9=0;u.retreat = false;
   u.enter = null;
   u.garrison = null;
   u.level = 0;
@@ -2610,11 +2626,13 @@ function walk(u, dt) {
         (u.hp < 48 ? 0.59 : 1)) /
         (d || 0.001),
     );
-  if (d > 0.01 && !u.heavy) u.body.rotation.y = Math.atan2(dx, dz);
+  if (d > 0.01 && !u.heavy && u!==pilot9){let a=Math.atan2(dx,dz)-u.body.rotation.y;u.body.rotation.y+=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-dt*6,dt*6)}
+  if(u.car && !pass9(u,dx*f,dz*f))return false;
   if (!u.heli && river(u.x + dx * f, u.z + dz * f)) {
     u.path = [];
     return false;
   }
+  if(u===pilot9 && !u.heli)u.body.rotation.y=pilotYaw9;
   if (u.heavy && $i("economy")) u.fuel = Math.max(0, u.fuel - d * f * 0.01);
   u.x += dx * f;
   u.z += dz * f;
@@ -2639,7 +2657,7 @@ function tick(dt) {
   shake = Math.max(0, shake - dt * 2);
   elapsed += dt;
   manage(dt);
-  simulation8(dt);
+  simulation8(dt); step9(dt);
   sim5(dt);
   airTick(dt);
   notice -= dt;
@@ -2722,7 +2740,7 @@ function tick(dt) {
       );
     }
     if (u.think <= 0) {
-      u.think = 0.41 + r() * 0.39;
+      u.think = 0.34 + r() * 0.51; mind9(u);
       if (
         !u.patient &&
         !u.job &&
@@ -2771,19 +2789,20 @@ function tick(dt) {
         !u.stop &&
         targets.length
       ) {
-        if (u.aim) u.path = [];
-        else if (!u.path.length || u.refresh < elapsed) {
+        if (u.aim) shift9(u);
+        else if ((!u.path.length || u.refresh < elapsed) && elapsed >= (u.rest9||0)) {
           let v = decide(u, targets);
           if (!v) {
             u.path = [];
             continue;
           }
-          u.refresh = elapsed + 3 + r() * 2;
-          route(u, v.x + (r() - 0.5) * 6, v.z + (r() - 0.5) * 6);
+          u.refresh = elapsed + 4 + r() * 5;
+          advance9(u,v);
         }
       }
     }
     let moving = false;
+    if(u===pilot9)u.auto=false;
     if (u.patient) treat(u, dt);
     else if (u.job && (u.job.progress > 0 || length(u, u.job) < 1.1)) {
       let t = u.job;
@@ -2825,9 +2844,9 @@ function tick(dt) {
         clearLine(u, v)
       ) {
         let rot = Math.atan2(v.x - u.x, v.z - u.z);
-        if (!moving) u.body.rotation.y = rot;
-        if (u.turret) u.turret.rotation.y = rot - u.body.rotation.y;
-        if (u.wait <= 0) {
+        if (!moving && !u.turret && u!==pilot9){let a=rot-u.body.rotation.y;u.body.rotation.y+=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-dt*6,dt*6)}
+        if(u.turret){let a=rot-u.body.rotation.y-u.turret.rotation.y;u.turret.rotation.y+=clamp(Math.atan2(Math.sin(a),Math.cos(a)),-dt*2.8,dt*2.8)}
+        if (u.wait <= 0 && (!u.turret||Math.cos(rot-u.body.rotation.y-u.turret.rotation.y)>.94)) {
           fire(u, v);
           if (enemy) u.wait *= [1, 1.52, 0.76, 1][$i("difficulty")];
         }
@@ -2879,6 +2898,7 @@ function tick(dt) {
   }
 }
 function setup(save) {
+  endFilm9();stopPilot9();props9.clear();treeCells9.clear();
   apply6(save?.six);
   atlasMode = false;
   if (save) opts.forEach((id, i) => ($(id).selectedIndex = save.options[i]));
@@ -2974,7 +2994,7 @@ function setup(save) {
       Object.assign(u, d.stats);
       u.hp = d.hp;
       u.pending = (d.pending || []).map((k) => trenches[k]);
-      u.auto = d.auto;
+      u.auto = d.auto;u.explicit9=d.explicit9;u.manual9=d.manual9;
       u.stop = d.stop;
       u.path = d.path;
       u.goal = d.goal;
@@ -3016,6 +3036,7 @@ function setup(save) {
   airSetup(save);
   start8(save);
   stream(true);
+  start9(save);
   for (let u of units) if (observing) u.auto = true;
   speed = 1;
   $("speed").textContent = "1×";
@@ -3036,7 +3057,7 @@ function setup(save) {
 }
 function snapshot() {
   return {
-    when: Date.now(),
+    when: Date.now(), nine:reserve9, fly9:fly.map(k=>[k.p.toArray(),k.a,k.t,k.s]),
     six: config6(),
     air7: airSave(),
     v8: store8(),
@@ -3098,7 +3119,7 @@ function snapshot() {
       hp: u.hp,
       wound: u.wound,
       demo: u.demo,
-      auto: u.auto,
+      auto: u.auto, explicit9:u.explicit9,manual9:u.manual9,
       stop: u.stop,
       path: u.path,
       goal: u.goal,
@@ -3688,7 +3709,7 @@ function hud() {
       u.heli ? u.body.position.y : ground(u.x, u.z),
       u.z,
     );
-    if (!check6("hud6") || (!selected6 && !solo && !u.wound)) continue;
+    if (pilot9 || !check6("hud6") || (!selected6 && !solo && !u.wound)) continue;
     if (u.yielded) marker(x, y - 24, "Teslim", "#ffffff");
     if (u.wound) {
       if (u.team === current)
@@ -3706,7 +3727,7 @@ function hud() {
       let s = clamp((innerHeight / span) * (u.heavy ? 2.9 : 0.72), 4, 70);
       pen.ellipse(x, y, s, s * 0.68, 0, 0, 7);
       pen.stroke();
-      if (u.path.length && u === squad()[0]) {
+      if (u.goal && u!==pilot9 && u.path.length && u === squad()[0]) {
         pen.strokeStyle = "#b4ffe4b0";
         pen.setLineDash([4, 6]);
         pen.beginPath();
@@ -3764,7 +3785,7 @@ function hud() {
       !check6("hud6") ||
       !a.length ||
       j === 5 ||
-      span < 10 ||
+      pilot9 || span < 14 || span>480 ||
       mapView() ||
       eye
     )
@@ -3902,6 +3923,7 @@ function resume() {
   if (sound) ctx?.resume();
 }
 function pause() {
+  endFilm9();stopPilot9();closeCard9();
   if (demo) return;
   if (inPhoto) return closePhoto6();
   if (state === "pause") {
@@ -4009,7 +4031,7 @@ $("auto").onclick = () => {
     flag = !a.every((u) => u.auto);
   for (let u of a) {
     u.stop = false;
-    u.auto = flag;
+    u.auto = flag;u.roam9=false;u.explicit9=!flag;u.manual9=false;
     if (!flag) u.path = [];
   }
   tell(flag ? "Otonom hareket açık" : "Manuel komuta");
@@ -4079,6 +4101,7 @@ $("layer").onclick = () => {
   else tell("İsyancılarla iki tünel girişi oluştur");
 };
 function tap(v, x, y, button) {
+  if(film9||pilot9)return;
   if (airFocus()) return;
   if (mapView() && !mode && button === 0) {
     atlasMode = false;
@@ -4254,8 +4277,8 @@ function tap(v, x, y, button) {
 }
 $("plus").onclick = () => zoom(0.8);
 $("minus").onclick = () => zoom(1.25);
-$("left").onclick = () => (angle -= PI / 8);
-$("right").onclick = () => (angle += PI / 8);
+$("left").onclick = () => (angle += sensitivity9()*PI / 8);
+$("right").onclick = () => (angle -= sensitivity9()*PI / 8);
 $("map").onpointerdown = (e) => {
   follow = false;
   let m = $("map").getBoundingClientRect();
@@ -4311,11 +4334,11 @@ overlay.onpointerdown = (e) => {
     return;
   }
   dragged = points.size > 1;
-  dragView = e.button === 2 || e.altKey || !!eye;
+  dragView = !!pilot9 || e.button === 2 || e.altKey || !!eye;
   clearTimeout(press);
   if (!dragged && mode === "route5")
     routePoints = [unproject(e.clientX, e.clientY)];
-  if (!airFocus() && !inPhoto && !dragged && !mode && !dragView)
+  if (!film9&&!pilot9&&!airFocus() && !inPhoto && !dragged && !mode && !dragView)
     press = setTimeout(() => {
       dragged = true;
       ring(e.clientX, e.clientY);
@@ -4336,7 +4359,7 @@ overlay.onpointermove = (e) => {
   let t = points.get(e.pointerId);
   if (!t) return;
   if (airFocus() && points.size === 1) {
-    airAngle -= (e.clientX - t.x) * 0.008;
+    airAngle += sensitivity9()*(e.clientX - t.x) * 0.008;
     airTilt = clamp(airTilt + (e.clientY - t.y) * 0.006, -0.18, 1.43);
     t.x = e.clientX;
     t.y = e.clientY;
@@ -4352,7 +4375,7 @@ overlay.onpointermove = (e) => {
         Math.atan2(e.clientY - other.y, e.clientX - other.x) -
         Math.atan2(t.y - other.y, t.x - other.x);
     if (d > 30)
-      angle -= clamp(Math.atan2(Math.sin(da), Math.cos(da)), -0.23, 0.23);
+      angle += sensitivity9()*clamp(Math.atan2(Math.sin(da), Math.cos(da)), -0.23, 0.23);
     tilt = clamp(tilt + (e.clientY - t.y) * 0.002, 0.035, 1.54);
     t.x = e.clientX;
     t.y = e.clientY;
@@ -4376,10 +4399,10 @@ overlay.onpointermove = (e) => {
       )
         routePoints.push(p);
     } else if (eye) {
-      look += (e.clientX - t.x) * 0.006;
+      look -= sensitivity9()*(e.clientX - t.x) * 0.006;
       eyeTilt = clamp(eyeTilt + (e.clientY - t.y) * 0.006, -1.2, 1.2);
     } else {
-      angle -= (e.clientX - t.x) * 0.009;
+      angle += sensitivity9()*(e.clientX - t.x) * 0.009;
       tilt = clamp(tilt + (e.clientY - t.y) * 0.006, 0.035, 1.55);
     }
     t.x = e.clientX;
@@ -4507,19 +4530,19 @@ function frame(t) {
     let key = (k) => keys["Key" + k] || 0,
       x = key("D") - key("A"),
       z = key("S") - key("W");
-    angle += (key("E") - key("Q")) * dt * 1.7;
+    angle -= (key("E") - key("Q")) * dt * 1.7 * sensitivity9();
     focus.x += (x * Math.cos(angle) + z * Math.sin(angle)) * dt * span;
     focus.z += (z * Math.cos(angle) - x * Math.sin(angle)) * dt * span;
-    drive(dt);
+    drive(dt);control9(dt);
     for (
-      let d = frozen || reel ? 0 : dt * speed;
+      let d = frozen || reel || film9 ? 0 : dt * speed;
       d > 0 && state === "play";
       d -= 0.033
     )
       tick(Math.min(0.033, d));
     if (follow && squad().length) {
       let u = squad()[0];
-      focus.lerp(V(u.x, 0, u.z), 0.18);
+      focus.lerp(V(u.x, 0, u.z), pilot9?.8:.18);
     }
     aimSpot.value.copy(focus);
     zoomLevel.value = span;
@@ -4563,8 +4586,8 @@ function frame(t) {
       }
     }
     ambient();
-    bustle();
-    shadowUnits();
+    bustle(); hud9();
+    rewind9(dt);shadowUnits();
     draw5(dt);
     drawMobileHouses();
     renderSix(dt);
@@ -4575,7 +4598,7 @@ function frame(t) {
     if (!mapView() && !reel && !galleryState8) render7(dt);
     if (shutter6) capture6();
     capture5();
-    hud();
+    if(!film9)hud();else pen.clearRect(0,0,innerWidth,innerHeight);
     airHUD();
     hud8(dt);
   }
@@ -4607,7 +4630,7 @@ atlas.onload = async () => {
   $("start").disabled = false;
   try {
     $("load").hidden = !localStorage.getItem(slotKey());
-    $("restore").hidden = !localStorage.getItem("iron8auto");
+    $("restore").hidden = !localStorage.getItem("iron9auto");
   } catch {}
   while (typeof installed8 === "undefined")
     await new Promise((ok) => setTimeout(ok, 20));
@@ -4793,13 +4816,16 @@ function commence() {
   }
   prep = cease = false;
   remaining = 0;
-  for (let u of units)
-    if (u.auto) {
-      u.landed = false;
+  for (let u of units){
+    if (u.roam9){u.roam9=false;u.path=[]}
+    if(u!==pilot9&&free9(u)&&!u.manual9&&!u.stop&&!u.job&&!u.garrison&&!u.enter&&!u.aboard&&!u.patient&&!u.path.length)u.auto=true;
+    if (u!==pilot9 && u.auto && !u.stop && !u.garrison && !u.job && !u.patient) {
+      u.rest9=elapsed+r()*5;u.landed = false;
       u.stop = false;
       u.job = null;
       u.path = [];
     }
+  }
   tell("Telsiz • Hazırlık tamamlandı. Saha aktif.");
   if (sound && radios && window.speechSynthesis) {
     let v = new SpeechSynthesisUtterance("Hazırlık tamam. Saha aktif.");
@@ -4850,7 +4876,7 @@ function manage(dt) {
   if (!demo && elapsed > autoClock + 60) {
     autoClock = elapsed;
     try {
-      localStorage.setItem("iron8auto", JSON.stringify(snapshot()));
+      localStorage.setItem("iron9auto", JSON.stringify(snapshot()));
     } catch {}
   }
   if (elapsed - aiClock < 1) return;
@@ -4952,6 +4978,7 @@ function motion(u, dt, moving) {
       u.tow = null;
     } else if (length(u, t) > 6.7) {
       let a = Math.atan2(u.x - t.x, u.z - t.z);
+      if(t.car&&blocked9(u.x-6.7*Math.sin(a),u.z-6.7*Math.cos(a),2.68)){u.path=[];return}
       t.x = u.x - 6.7 * Math.sin(a);
       t.z = u.z - 6.7 * Math.cos(a);
       t.path = [];
@@ -5216,7 +5243,7 @@ function download(blob, name) {
 $("export").onclick = () =>
   download(
     new Blob([JSON.stringify(snapshot())], { type: "application/json" }),
-    "Iron-Sector-V8.json",
+    "Iron-Sector-V9.json",
   );
 $("import").onclick = () => $("file").click();
 $("file").onchange = async (e) => {
@@ -5225,7 +5252,7 @@ $("file").onchange = async (e) => {
     if (
       !d.stock ||
       !Array.isArray(d.units) ||
-      d.units.length > 110 ||
+      d.units.length > 225 ||
       d.options.length !== opts.length
     )
       throw Error();
@@ -5266,7 +5293,7 @@ $("record").onclick = () => {
 
 $("restore").onclick = () => {
   audioInit();
-  setup(JSON.parse(localStorage.getItem("iron8auto")));
+  setup(JSON.parse(localStorage.getItem("iron9auto")));
 };
 let boxStart = null,
   groups4 = {},
@@ -5370,11 +5397,11 @@ function bustle() {
         -200,
       );
     else {
-      let x = d * (((elapsed * 7 + a.i * 97 + edge) % (edge * 2)) - edge);
-      a.t.position.set(x, 0.04, 2 * d);
+      let x = a.x9 ?? d * ((a.i * 97 + edge) % (edge * 2) - edge);
+      a.t.position.set(x, ground(x,a.z9??2*d)+0.04, a.z9??2*d);
       a.t.rotation.y = d < 0 ? PI : 0;
     }
-    a.t.visible = length(a.t.position, focus) < 148 && !area8.ruin;
+    a.t.visible = !a.hidden9 && length(a.t.position, focus) < 148 && !area8.ruin;
   }
 }
 function boxFinish(e) {
@@ -5520,7 +5547,7 @@ let edits = [],
   lightPoles = [],
   wind = { value: 0 },
   tape = [],
-  slotKey = () => "IS8slot" + $i("slot5"),
+  slotKey = () => "IS9slot" + $i("slot5"),
   teamName = (i) => $("name" + i).value.slice(0, 20) || "Takım " + (i + 1),
   teamColor = (i) => $("color" + i).value;
 const metaIds = [
@@ -5692,6 +5719,7 @@ function pace(u, dt, d, x, z) {
   if (u.profile.engineOff) return (u.speed5 = 0);
   if (check6("loss6") && u.profile.loss)
     top *= u.profile.loss === "Bacak" ? 0.46 : 0.87;
+  if(u===pilot9)return u.speed5=clamp(u.speed5+clamp(top*Math.abs(stick9.y||1)-u.speed5,-dt*8,dt*4),0,top);
   if (u.heavy) {
     let turn = dt * (u.tank ? 1.35 : u.heli ? 2 : 1.83);
     u.body.rotation.y += clamp(delta, -turn, turn);
@@ -5707,7 +5735,7 @@ function pace(u, dt, d, x, z) {
     if (u.path.length === 1) top = Math.min(top, Math.sqrt(7 * d));
   }
   u.speed5 += clamp(top - u.speed5, -dt * 8, dt * (u.heavy ? 3 : 10));
-  return u.speed5;
+  return u.car && Math.abs(delta)>1.25 ? 0 : u.speed5;
 }
 function resolveContacts(dt) {
   let a = units.filter(
@@ -5750,7 +5778,7 @@ function resolveContacts(dt) {
       let push = (w, f) => {
         let px = w.x + x * overlap * f,
           pz = w.z + z * overlap * f;
-        if (!inside(px, pz, 0.18) && !river(px, pz)) {
+        if (!(w.car?(blocked9(px,pz,2.68)||laneBusy9(px,pz)):inside(px,pz,0.18)) && !river(px, pz)) {
           w.x = clamp(px, -edge, edge);
           w.z = clamp(pz, -edge, edge);
         }
@@ -5804,7 +5832,7 @@ function decide(u, targets) {
     !units.some((v) => v.team === u.team && v.hp && length(v, nearest) < 60)
   )
     return { x: home(1 - u.team), z: 0 };
-  return nearest;
+  return targets.filter(v=>length(u,v)<length(u,nearest)+9)[u.uid % Math.min(3,targets.filter(v=>length(u,v)<length(u,nearest)+9).length)] || nearest;
 }
 function evacuate(u, v) {
   let b = sites
@@ -6059,7 +6087,7 @@ function sim5(dt) {
       time: elapsed,
       p: units
         .filter(seen)
-        .map((u) => [u.x, u.z, u.team, u.hp, u.heavy, u.body.rotation.y]),
+        .map((u) => [u.x, u.z, u.team, u.hp, u.heavy, u.body.rotation.y,u.uid,u.body.position.y]),
     });
     while (history5.length && elapsed - history5[0].time > 30) history5.shift();
   }
@@ -6866,7 +6894,7 @@ function cockpit() {
 function savePersistent() {
   if (!demo && state !== "menu")
     try {
-      localStorage.setItem("iron8auto", JSON.stringify(snapshot()));
+      localStorage.setItem("iron9auto", JSON.stringify(snapshot()));
     } catch {}
 }
 window.addEventListener("pagehide", savePersistent);

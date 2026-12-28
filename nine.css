@@ -1,0 +1,24 @@
+#ui #card9,#ui #ride9{position:absolute;z-index:18;pointer-events:auto;color:#edf5e9;font:13px/1.55 Inter,Arial,sans-serif}
+#ui #card9{left:50%;transform:translateX(-50%);bottom:calc(106px + env(safe-area-inset-bottom));width:min(510px,68vw);border:1px solid #a1bcb145;background:#0d191bf7;border-radius:14px;padding:10px 13px;box-shadow:0 7px 30px #0006;max-height:calc(100dvh - 176px);overflow:auto}
+#card9 header,#action9,#list9{display:flex;gap:5px;align-items:center;justify-content:space-between}
+#card9 strong{font-size:16px}
+#card9 #data9{white-space:pre-line;color:#c7d8d5;margin-bottom:9px}
+#ui #card9 button{font-size:12px;min-height:35px;white-space:nowrap;padding:6px 10px;flex:1}
+#ui #card9 #x9{flex:none}
+#ui #card9 #take9,#ui #card9 .picked9{background:#b3ecc5;color:#102823}
+#list9,#action9{overflow-x:auto}
+#list9{padding-top:8px}
+#ui #ride9{inset:0;pointer-events:none}
+#ui #ride9>*{position:absolute;pointer-events:auto;background:#0a191ce6;border:1px solid #d8fffa42;border-radius:12px}
+#ui #ride9 #pad9{left:max(32px,env(safe-area-inset-left));bottom:27px;width:122px;height:122px;border-radius:50%;background:#061c2280;touch-action:none}
+#pad9 i{position:absolute;left:39px;top:39px;width:42px;height:42px;background:#d6fbe4cf;border-radius:50%;pointer-events:none}
+#read9{left:50%;transform:translateX(-50%);padding:9px 13px;bottom:17px;text-align:center;font-size:12px}
+#out9{right:max(31px,env(safe-area-inset-right));bottom:32px;min-width:92px;min-height:48px}
+#ui.manual9 :is(#dock,#more,#map,#brief6,#cam){display:none!important}
+#ui #row button.on{background:#ade7be;color:#0d2620}
+#ui #unit5::after{content:'  ▴';color:#bee9cb}
+#ui #film9{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:7px;display:flex;gap:10px;background:#0c1d1ce8;border-radius:12px;pointer-events:auto;z-index:17;white-space:nowrap}
+#ui #film9 input{width:30vw}
+#ui #film9[hidden],#ui.film9 :is(#dock,#more,#map,#phase,#stats,#brief6,#tools,#quick8,#notice),#ui.manual9 #quick8{display:none!important}
+body.shooting #mask9{pointer-events:none;position:fixed;inset:0;mask-image:linear-gradient(black,transparent 36%,transparent 64%,black)}
+#ui #row button.on small{color:#204c37}

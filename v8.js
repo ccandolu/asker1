@@ -213,7 +213,7 @@ function hud8() {
   }
   if (now < next8) return;
   next8 = now + 220;
-  let dir = ((Math.round((angle * 180) / PI) % 360) + 360) % 360;
+  let dir = ((Math.round((-angle * 180) / PI) % 360) + 360) % 360;
   metric8.textContent = [
     check6("showfps8") ? fps8 + " FPS" : "",
     ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][Math.round(dir / 45) % 8] +

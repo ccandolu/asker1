@@ -111,12 +111,12 @@ function idle8(u, moving) {
     u.patient ||
     u.yielded ||
     u.garrison ||
-    !prep ||
+    (!prep && (u.aim||u.hit)) ||
     !u.hp ||
     length(u, focus) > 48
   )
     return;
-  let stage = Math.floor((elapsed + u.uid * 7) / 6) % 8,
+  let stage = prep? Math.floor((elapsed + u.uid * 7) / (5+u.uid%4)) % 8:2,
     t = elapsed * 2 + u.uid;
   b.Head.rotation.y = 0.29 * Math.sin(t * 0.44);
   if (stage === 0) {
@@ -557,14 +557,6 @@ function transportFrame8() {
     a.m.position.y = 0.43 + 0.12 * Math.sin(elapsed);
   }
   for (let a of patrol8) {
-    let t = a.time * 0.19 + a.team * PI,
-      x = home(a.team) * 0.65 + 164 * Math.cos(t),
-      z = 156 * Math.sin(t);
-    a.g.position.set(
-      x,
-      Math.max(natural(x, z) + 26, 76 + Math.sin(t * 2) * 17),
-      z,
-    );
-    a.g.rotation.set(0.02, -t, 0.21, "YXZ");
+    patrolFlight9(a);
   }
 }

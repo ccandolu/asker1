@@ -1,3 +1,47 @@
+# IRON SECTOR V9 • Serbest dünya
+
+GitHub Pages için ZIP dosyasının içeriğini yayın klasörüne çıkarın. index.html en üstte kalmalı. Dosyaları aynı sürümle birlikte yükleyin. HTTPS altında ilk çevrimiçi yüklemeden sonra kaynaklar önbelleğe alınır. Dosyaya doğrudan çift tıklayarak açmak desteklenmez.
+
+## İlk dakika
+
+1. Yeni dünya → Dünya ile harita seçin. Taraflar sayfasından ülkeleri, birim sayılarını ve renkleri ayarlayın. Ordu düzenini kaydet ve getir aynı tarayıcıdaki tek hazır düzeni kullanır.
+2. Simülasyon sekmesinde Bağımsız davran ve Uzun varsayılan seçimlerdir. Emir bekle ve Klasik ile başlangıç hareketini ve takviyeleri değiştirebilirsiniz. Klasik, V8 hasar çarpanını kullanır. Yeni hareket ve kamera davranışları her üç seçenekte de geçerlidir.
+3. Hazırlıkta serbest piyade yakın çevrede dolaşır. Hazırım düğmesinden sonra standart saha düzenlerinde boşta kalan birlikler bağımsız hareket eder. Konum emri alan piyade hedefe vardıktan sonra yeniden karar verebilir. Kalıcı konum için Bekle kullanın. Bağımsız ile yeniden hareket ettirin.
+4. Alt sırada bir grubu, ardından isim ve can düğmesini seçin. Karttan kişiyi veya aracı seçin. Yönet, Kendin sür veya Uçur ile dokunmatik çubuğu ya da WASD tuşlarını kullanın. Dönüş sağ ve sol, hız ileri ve geri eksenindedir. Silah kullanımı otomatik kalır. Bırak ile komutaya dönün. Kontrol kara araçları, personel ve helikopter içindir. Sabit kanatlı jetler ayrı filo ekranındadır.
+5. İki parmağınızla yakınlaşın, çevirin veya birlikte kaydırarak eğimi değiştirin. Masaüstünde sağ fare tuşu ve Q/E de kullanılabilir. Ayarlar ekranında kamera dönüş hızını ve ters yönü seçebilirsiniz.
+6. Kamera menüsünde 3B hareket tekrarı son 30 oyun saniyesindeki görünür birlik hareketlerini gösterir. Kaydırıcıyla zamanı değiştirin, kamerayı hareket ettirin ve Canlıya dön ile çıkın. Kaydedilen kamera rotaları dünya kaydına eklenir. Fotoğraf modundaki Maket odağı ekranın üst ve altına kademeli bulanıklık uygular.
+7. Kayıtlı dünyalar önce V9 yuvalarına, boş yuvalar için aynı adresteki V8 kayıtlarına bakar. V9 kendi yuvalarına yazar. Dünya paylaşımı için mevcut JSON dışa aktarma ve içe aktarma komutlarını kullanın.
+
+## Denge ve sınırlar
+
+- Uzun modda standart birlik vuruşu hasarı %52, Dengeli modda %78, Klasik modda %100 uygulanır. Çevresel hasar ve patlamalar ayrı hesaplanır. Başlangıçta en az dört uygun birimi olan taraflar, mevcut kuvvetleri başlangıcın %56 veya altına indiğinde en çok sekiz kişilik piyade grupları alır. Sağlık ve helikopter birimleri eşik hesabı dışında kalır. Uzun modda taraf başına üç, Dengeli modda bir grup vardır. Takviyeler arasında en az 35 oyun saniyesi beklenir. Sabit bir savaş süresi yoktur. Boş editör, eğitim alanları, pasif rakip, inşa, hazırlık ve ateşkes sırasında takviye gelmez.
+- Araçlar adım boyunca yapılara, yakın çevre ağaç gövdelerine, suya ve tanımlı büyük dekorlara karşı boşluk kontrolü yapar. Dar yerlerde yerel yol arar. Sivil araçlar yavaşlar ve uygun olduğunda kenara çekilir. Her dekor fizik nesnesi değildir. Araç sınırı yaklaşık hesaplanır. Sıkışık geçitler, enkaz, çekme ve sonradan yapılan düzenlemelerde örtüşme veya duraklama görülebilir.
+- Jetlerde kalkış ve iniş pistleri sabittir. Ara rota dünya kodu, uçak ve sorti sayısına göre değişir. Üretimden çıkan hava araçlarının farklı eğrileri ve yükseklikleri vardır. Bu araçlar hâlâ görsel devriyedir.
+- Ateşkeste yapı onarımı isteğe bağlıdır. Hazırlıkta ve ateşkeste yakınında yangın veya birim bulunmayan hasarlı ana binalar kademeli iyileşir. Tüm şehrin altyapısını yeniden kurmaz.
+- 3B tekrar geçmiş koordinat ve yönleri bugünkü sahnede gösterir. Eski animasyon, yıkım, araç durumu, cephane ve patlamaları geriye sarmaz. Fotoğraf efekti optik derinlik simülasyonu değildir.
+
+## Önceki tasarım notlarının durumu
+
+| Alan | Bu pakette kullanılabilenler | Açık kalan ayrıntılar |
+|---|---|---|
+| Kamera | Dokunma, eğim, dönüş, açı kaydı, takip, uçuş, omuz, kapı, muhabir, bina içi görüşü kesen üst parçaları gizleme | Her duvar için kademeli saydamlık |
+| Maket görünümü | Fotoğraf odağı, ağaç salınımı, ıslak yüzey, iz, pus, arazi gölgelemesi, gece ışığı ve patlama parlaması | Her nesneyi etkileyen bulut gölgesi, bütün araçlarda biriken çamur ve toz, tam dinamik gölge kalitesi |
+| Şehir | Balkon, anten, klima, yollar, istasyonlar, mağaza ve tabela, sağlık yapıları, demir yolu, liman ve trafik | Her şehir için ayrı sokak planı, kesintisiz kablo ağı, işleyen toplu taşıma, otopark ve itfaiye hizmeti, kapsamlı sivil tahliye |
+| Araç | Doğrudan kontrol, gövde ve teker tepkileri, rampa, iniş biniş, ikmal, arıza, çekme, far ve ek gövde ayrıntıları | Her modele özgü yeni 3B gövde, kabin, bağımsız palet fiziği, tüm kapılar, motor çalıştırma, fren ve geri vites animasyonları |
+| Personel | Bireysel gezinme, farklı hareket süreleri ve hedefler, moral, yorgunluk, hizmet kaydı, rütbe, tecrübe, mola, sağlık, yardım ve tahliye | Geniş vücut çeşitliliği, tüm günlük davranışların ayrı animasyonları, kalıcı ayrıntılı ortak anılar |
+| Hasar | Bina panelleri, çökme, enkaz, krater, siper, iz, köprü kapanması ve bina onarımı | Katlara ayrı taşıyıcı fizik, her camın kırılması, ağaç ve direk devrilmesi, ağırlığa bağlı zemin, bütün köprülerde bükülme ve tam rüzgâr modeli |
+| Arayüz | Seçili birim kartı, kişi ve araç seçimi, canlı durum, kısa komutlar, galeri, fabrika ve ordu şablonu | Dokuz kategorinin tümünde ayrı görselli kart şeridi ve mürettebat ekranı |
+| Dünya ve yönetmen | Kayıtlar, dışa aktarma, raporlar, 3B hareket geçmişi, fotoğraf, hava değişimi, hasar izleri | Otomatik mevsim geçişi, her ülkeye özgü mimari, tüm olayları geri saran zaman sistemi |
+| Mobil | Yatay arayüz, çözünürlük uyarlama, yakın çevre yükleme, kare hızı seçenekleri, tasarruf modu | Gerçek cihazlarda ısınma ve uzun oturum ölçümü, dünyanın tüm simülasyonunu bölgelere ayırma |
+
+Çok oyunculu mod ve ek dublaj bu planın dışındadır. Görev zorunluluğu yoktur.
+
+---
+
+# V8'den devralınan özelliklerin başvuru notları
+
+Aşağıdaki önceki sürüm belgesi, eski seçenekleri bulmak için korunmuştur. V9'da değişen davranışlar için yukarıdaki bölümü kullanın.
+
 # IRON SECTOR V8 — Open Warfare
 
 ## İlk kurulum

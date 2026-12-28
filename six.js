@@ -27,7 +27,7 @@ const icons6 = {
   person: "M4 21V19Q4 14 12 14T20 19V21 M12 3a4 4 0 1 1-.01 0",
   settings:
     "M3 6H7M11 6H21M3 17H14M18 17H21M9 4a2 2 0 1 1-.01 0M16 15a2 2 0 1 1-.01 0",
-  info: "M12 3a9 9 0 1 1-.01 0M12 11V17M12 7V8",
+  info: "M12 3a9 9 0 1 1-.01 0M12 11V17M12 7V9",
   world5: "M12 2a10 10 0 1 1-.01 0M2 12H22M12 2Q3 12 12 22Q21 12 12 2",
   lens5: "M3 7H7L9 4H15L17 7H21V20H3Z M12 10a3.5 3.5 0 1 1-.01 0",
   cmd: "M4 12L12 5 20 12M4 19L12 12 20 19",
@@ -194,7 +194,7 @@ function apply6(d) {
 }
 const read6 = (k) => {
   try {
-    return JSON.parse(localStorage.getItem(k));
+    return JSON.parse(localStorage.getItem(k)??localStorage.getItem(k.replace(/^IS9slot/,"IS8slot").replace(/^iron9auto$/,"iron8auto")));
   } catch {
     return null;
   }
@@ -211,7 +211,7 @@ if (mobileDevice) {
 apply6(read6("prefs8"));
 apply6(read6("outfit6"));
 function last6() {
-  return ["iron8auto", "IS8slot0", "IS8slot1", "IS8slot2"]
+  return ["iron9auto", "IS9slot0", "IS9slot1", "IS9slot2"]
     .map(read6)
     .filter(Boolean)
     .sort((a, b) => b.when - a.when)[0];
@@ -232,7 +232,7 @@ function loading6(txt) {
   front.className = "loading";
   let b = el6("nav", null, front);
   b.innerHTML =
-    '<div class="micro tag">OPEN WARFARE　 /　 V8</div><div class="brand">IRON <i>SECTOR</i></div><div class="loadingbar"></div><p id="stage6"></p>';
+    '<div class="micro tag">OPEN WARFARE　 /　 V9</div><div class="brand">IRON <i>SECTOR</i></div><div class="loadingbar"></div><p id="stage6"></p>';
   $("stage6").textContent = txt;
 }
 loading6("Modeller ve fizik motoru yükleniyor…");
@@ -275,7 +275,7 @@ function main6() {
   frozen = false;
   let n = el6("nav", null, front);
   n.innerHTML =
-    '<div class="tag micro">OPEN WARFARE　 /　 V8</div><div class="brand">IRON <i>SECTOR</i></div><div class="sub">SERBEST SİMÜLASYON</div>';
+    '<div class="tag micro">OPEN WARFARE　 /　 V9</div><div class="brand">IRON <i>SECTOR</i></div><div class="sub">SERBEST SİMÜLASYON</div>';
   let d = last6();
   let b = btn6(n, "continue6", "Devam et", () => launch6(d), "play");
   b.disabled = !d;
@@ -292,7 +292,7 @@ function main6() {
     "Hakkında",
     () => {
       let h = sheet6("Iron Sector", main6);
-      el6("p", null, h, "Open Warfare / V8 · Can Dolu");
+      el6("p", null, h, "Open Warfare / V9 · Can Dolu");
       el6(
         "p",
         null,
@@ -308,7 +308,7 @@ function main6() {
     },
     "info",
   );
-  el6("footer", null, front, "CAN DOLU   /   08.0").className = "micro";
+  el6("footer", null, front, "CAN DOLU   /   09.0").className = "micro";
   if (loaded6) {
     demoView6();
     style6();
@@ -364,6 +364,7 @@ function wizard6(i) {
   }
   if (i === 2) {
     for (let f of teamFields) h.append(f);
+    formation9(h);
     btn6(h, null, "Görünümü düzenle", () => outfit6(() => wizard6(2)));
   }
   if (i === 3)
@@ -371,7 +372,7 @@ function wizard6(i) {
       "p",
       null,
       h,
-      "Başlangıçta oyuncu başına en fazla 55 birim yerleştirilir. Hazırlığı istediğin zaman bitirebilirsin.",
+      "Hazırım ile mücadele başlar. Bağımsız birlikler kendileri hareket eder. Bekle emri yerlerini korur. Birim adına dokunarak kontrolü devralabilirsin.",
     );
   el6(
     "div",
@@ -396,10 +397,10 @@ function wizard6(i) {
 function saves6(back) {
   let h = sheet6("Kayıtlı dünyalar", back);
   for (let [i, k] of [
-    "iron8auto",
-    "IS8slot0",
-    "IS8slot1",
-    "IS8slot2",
+    "iron9auto",
+    "IS9slot0",
+    "IS9slot1",
+    "IS9slot2",
   ].entries()) {
     let d = read6(k);
     let b = btn6(
@@ -1134,6 +1135,7 @@ function capture6() {
   let b = c.getContext("2d");
   b.filter = v.style.filter;
   b.drawImage(v, (c.width - w) / 2, (c.height - h) / 2);
+  tiltPhoto9(c,b);
   let link = document.createElement("a");
   link.href = c.toDataURL("image/jpeg", 0.95);
   link.download = "Iron-Sector-" + worldCode + ".jpg";

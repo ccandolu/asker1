@@ -1,4 +1,4 @@
-const name6 = "iron-sector-8-" + self.registration.scope;
+const name6 = "iron-sector-9-" + self.registration.scope;
 const assets = [
   "./",
 
@@ -23,7 +23,7 @@ const assets = [
   "atlas8.js",
   "fleet8.js",
   "live8.js",
-  "v8.js",
+  "v8.js","nine.js","nine.css",
   "sector.css",
   "ibm-plex-mono-latin-500-normal.woff2",
   "ibm-plex-mono-latin-ext-500-normal.woff2",
@@ -48,6 +48,7 @@ self.addEventListener("activate", (e) =>
   e.waitUntil(
     Promise.all([
       self.clients.claim(),
+      caches.delete("iron-sector-8-" + self.registration.scope),
       caches.delete("iron-sector-7-" + self.registration.scope),
       caches.delete("iron-sector-6-mobile1-" + self.registration.scope),
     ]),

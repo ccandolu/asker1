@@ -350,6 +350,13 @@ function flightRoute(j) {
     [323, 25, 197],
     [232, 0, 200],
   ];
+  let phase=worldCode*.117+j.id*2.17+j.passes*1.73;
+  for(let i=2;i<=8;i++){
+    let v=coords[i],t=phase+i*.69;
+    v[0]=clamp(v[0]*(.91+.18*Math.cos(phase))+69*Math.sin(t),-edge+40,edge-40);
+    v[2]=v[2]*(1+.26*Math.sin(phase))+87*Math.cos(t*.87)+32*Math.sin(t);
+    v[1]+=19*Math.cos(t)+j.id*5;
+  }
   let c = new T.CatmullRomCurve3(
     coords.map(([x, y, z]) => V(x * s, y + j.level, z)),
   );
@@ -442,7 +449,7 @@ function launchJet(j) {
     j.wait = 0.6;
     return tell("İniş için pist ayrıldı");
   }
-  j.state = "roll";
+  j.curve=flightRoute(j);j.duration=j.curve.getLength()/(j.cargo?44:62);j.state = "roll";
   j.time = 0;
   j.hp = 100;
   j.history = [];
